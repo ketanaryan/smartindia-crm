@@ -6,6 +6,17 @@ const prisma = new PrismaClient();
 async function main() {
   console.log('🌱 Starting SMARTINDIA Enterprise CRM Database Seeding...');
 
+  // Idempotency check: preserve existing data if users already exist
+  try {
+    const userCount = await prisma.user.count();
+    if (userCount > 0) {
+      console.log(`ℹ️ Database already contains ${userCount} users. Preserving existing production data (skipping re-seed).`);
+      return;
+    }
+  } catch (err) {
+    console.log('Fresh database detected, proceeding with initial seed...');
+  }
+
   // 1. Password hashing
   const adminPassword = await bcrypt.hash('Admin@123', 12);
   const employeePassword = await bcrypt.hash('Password@123', 12);
