@@ -1,0 +1,113 @@
+import { NextResponse } from 'next/server';
+import prisma from '@/lib/prisma';
+import { jsonSuccess, jsonError, getCurrentUser } from '@/lib/auth-guard';
+
+export async function GET(request: Request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const stage = searchParams.get('stage');
+
+    const leads = await prisma.lead.findMany({
+      where: stage ? { stage } : undefined,
+      include: {
+        activities: {
+          orderBy: { createdAt: 'desc' }
+        },
+        followUps: {
+          orderBy: { scheduledAt: 'asc' }
+        }
+      },
+      orderBy: { updatedAt: 'desc' }
+    });
+
+    const formatted = leads.map((l) => ({
+      id: l.id,
+      name: l.name,
+      company: l.company,
+      email: l.email,
+      phone: l.phone,
+      source: l.source,
+      campaignName: l.campaignName || undefined,
+      requirements: l.requirements || '',
+      dealValue: l.dealValue,
+      stage: l.stage as any,
+      assignedTo: l.assignedToName || undefined,
+      assignedAvatar: l.assignedAvatar || undefined,
+      createdAt: l.createdAt.toLocaleDateString('en-IN', { month: 'short', day: 'numeric' }),
+      lastFollowUp: l.followUps[0] ? new Date(l.followUps[0].scheduledAt).toLocaleDateString('en-IN') : undefined,
+      callNotes: l.activities.map((a) => ({
+        id: a.id,
+        author: a.author,
+        timestamp: a.createdAt.toLocaleDateString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+        content: a.content
+      })),
+      isConverted: l.isConverted
+    }));
+
+    return jsonSuccess(formatted);
+  } catch (error: any) {
+    return jsonError(error.message, 500);
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const user = await getCurrentUser();
+
+    // Check duplicate leadgenId if provided
+    if (body.leadgenId) {
+      const existing = await prisma.lead.findUnique({
+        where: { leadgenId: body.leadgenId }
+      });
+      if (existing) {
+        return jsonSuccess(existing, 200); // Return existing idempotent lead
+      }
+    }
+
+    const lead = await prisma.lead.create({
+      data: {
+        name: body.name,
+        company: body.company || 'Individual Client',
+        email: body.email,
+        phone: body.phone,
+        source: body.source || 'Meta Ads',
+        campaignName: body.campaignName,
+        campaignId: body.campaignId,
+        requirements: body.requirements || 'General Inquiry',
+        dealValue: Number(body.dealValue || 0),
+        stage: body.stage || 'New Lead',
+        assignedToId: body.assignedToId,
+        assignedToName: body.assignedToName || 'Unassigned',
+        assignedAvatar: body.assignedAvatar,
+        leadgenId: body.leadgenId,
+        activities: {
+          create: {
+            author: user?.name || 'System Inbound',
+            content: `Lead created from ${body.source || 'Inbound Gateway'}.`,
+            type: 'CALL_NOTE'
+          }
+        }
+      },
+      include: {
+        activities: true
+      }
+    });
+
+    // Log audit
+    await prisma.auditLog.create({
+      data: {
+        userName: user?.name || 'Inbound Webhook',
+        action: 'CREATE',
+        entity: 'Lead',
+        details: `Created new lead ${lead.name} (${lead.company}) with valuation ₹${lead.dealValue.toLocaleString('en-IN')}`,
+        ipAddress: '127.0.0.1'
+      }
+    });
+
+    return jsonSuccess(lead, 201);
+  } catch (error: any) {
+    console.error('Error creating lead:', error);
+    return jsonError(error.message, 500);
+  }
+}
