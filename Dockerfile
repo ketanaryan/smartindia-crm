@@ -1,6 +1,7 @@
 # ==========================================
 # SMARTINDIA CRM - Production Multi-Stage Dockerfile
 # Optimized for Coolify, Docker Swarm & Kubernetes
+# node_modules/.bin/prisma (v6.19.3 pinned) used everywhere - never global npx
 # ==========================================
 
 # Stage 1: Dependencies
@@ -11,6 +12,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY prisma ./prisma/
 
+# Install ALL deps including pinned prisma@6.19.3 CLI
 RUN npm ci
 
 # Stage 2: Builder
@@ -24,8 +26,8 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
 
-# Generate Prisma Client (v6.19.3 pinned) & Build Next.js Standalone
-RUN npx prisma generate
+# IMPORTANT: use local binary directly to bypass any global npx cache
+RUN ./node_modules/.bin/prisma generate
 RUN npm run build
 
 # Stage 3: Runner
@@ -37,6 +39,8 @@ ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
+# Put local node_modules/.bin first on PATH so `prisma` resolves to v6.19.3 always
+ENV PATH="/app/node_modules/.bin:$PATH"
 
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
@@ -48,7 +52,8 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
 
-# Copy complete node_modules from deps to guarantee pinned Prisma CLI v6 & tsx binaries in production
+# Copy complete node_modules from deps stage - this contains pinned prisma@6.19.3
+# node_modules/.bin/prisma will now be found before any global npx download
 COPY --from=deps --chown=nextjs:nodejs /app/node_modules ./node_modules
 
 # Copy container startup entrypoint script
