@@ -126,6 +126,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
         body: JSON.stringify({ email: loginEmail, password: loginPass, rememberMe }),
       });
 
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error(
+          `Server returned an unexpected response (${res.status}) instead of JSON. Please verify the deployment proxy is routing /api/* to the Next.js CRM container.`
+        );
+      }
+
       const data = await res.json();
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'Authentication failed. Please verify credentials.');
