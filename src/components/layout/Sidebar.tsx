@@ -113,13 +113,12 @@ export const Sidebar: React.FC = () => {
   const navItems = allNavItems.filter((item) => allowed.includes(item.id));
 
   return (
-    <aside className="w-full lg:w-64 shrink-0 border-r border-zinc-200 bg-white flex flex-col justify-between lg:sticky lg:top-[60px] lg:h-[calc(100vh-60px)] lg:overflow-y-auto"
-      style={{ boxShadow: '1px 0 0 rgba(9,9,11,0.03)' }}>
+    <aside className="w-full lg:w-60 shrink-0 border-r border-[#E2E8F0] bg-white flex flex-col justify-between lg:sticky lg:top-[56px] lg:h-[calc(100vh-56px)] lg:overflow-y-auto">
 
       {/* Nav links */}
       <div className="p-3">
         <div className="hidden lg:block px-2 pb-2.5 pt-1">
-          <span className="section-label">Navigation</span>
+          <span className="section-label">Workspace</span>
         </div>
 
         <nav className="flex lg:flex-col overflow-x-auto lg:overflow-x-visible gap-0.5 no-scrollbar">
@@ -131,22 +130,22 @@ export const Sidebar: React.FC = () => {
               <button
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
-                className={`group relative flex shrink-0 lg:shrink lg:w-full items-center justify-between rounded-[8px] px-3 py-2.5 text-[12.5px] font-medium transition-all whitespace-nowrap ${
+                className={`group relative flex shrink-0 lg:shrink lg:w-full items-center justify-between rounded-lg px-3 py-2 text-[12.5px] font-medium transition-all whitespace-nowrap ${
                   isActive
-                    ? 'bg-zinc-950 text-white shadow-sm'
-                    : 'text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100'
+                    ? 'bg-[#0F172A] text-white'
+                    : 'text-[#64748B] hover:text-[#0F172A] hover:bg-slate-100/80'
                 }`}
               >
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5">
                   <Icon
-                    className={`h-[15px] w-[15px] shrink-0 ${isActive ? 'text-white' : 'text-zinc-400 group-hover:text-zinc-600'}`}
+                    className={`h-[15px] w-[15px] shrink-0 ${isActive ? 'text-white' : 'text-slate-400 group-hover:text-[#0F172A]'}`}
                     strokeWidth={isActive ? 2 : 1.75}
                   />
                   <span className={isActive ? 'font-semibold' : ''}>{item.label}</span>
                 </div>
                 {item.badge && (
-                  <span className={`rounded-[5px] px-1.5 py-0.5 text-[10px] font-semibold leading-none shrink-0 ${
-                    isActive ? 'bg-zinc-800 text-zinc-200' : item.badgeColor
+                  <span className={`rounded-[5px] px-1.5 py-0.5 text-[10px] font-semibold leading-none shrink-0 tabular-nums ${
+                    isActive ? 'bg-slate-800 text-slate-200' : item.badgeColor
                   }`}>
                     {item.badge}
                   </span>
@@ -157,34 +156,10 @@ export const Sidebar: React.FC = () => {
         </nav>
       </div>
 
-      {/* Bottom org status */}
-      <div className="hidden lg:block p-3 border-t border-zinc-100">
-        <div className="rounded-[10px] border border-zinc-200 bg-zinc-50 p-3">
-          <div className="flex items-center justify-between mb-2.5 pb-2.5 border-b border-zinc-200">
-            <div className="flex items-center gap-1.5">
-              <span className="relative flex h-1.5 w-1.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500" />
-              </span>
-              <span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-zinc-700">Operational</span>
-            </div>
-            <span className="font-mono text-[9.5px] text-zinc-400 font-medium">SLA 99.98%</span>
-          </div>
-          <div className="space-y-2 text-[11px]">
-            <div className="flex items-center justify-between">
-              <span className="text-zinc-500">Entity</span>
-              <span className="text-zinc-800 font-medium text-right truncate max-w-[110px]" title="SMARTINDIA Technologies Pvt Ltd">SmartIndia Pvt. Ltd.</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-zinc-500">Role</span>
-              <span className="font-mono text-[10px] bg-white border border-zinc-200 rounded-[5px] px-1.5 py-0.5 text-zinc-900 font-semibold truncate max-w-[110px]">{currentRole}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-zinc-500">Region</span>
-              <span className="font-mono text-zinc-700 text-[10px]">ap-south-1</span>
-            </div>
-          </div>
-        </div>
+      {/* Subtle footer role indicator */}
+      <div className="hidden lg:flex items-center justify-between px-4 py-3 border-t border-slate-100 text-[11px] text-[#64748B]">
+        <span className="truncate font-medium">{currentRole}</span>
+        <span className="num-mono text-[10px] text-slate-400">v2.4</span>
       </div>
 
     </aside>

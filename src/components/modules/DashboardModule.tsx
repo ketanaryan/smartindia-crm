@@ -4,13 +4,11 @@ import {
   Briefcase,
   AlertTriangle,
   ArrowUpRight,
-  CheckCircle2,
   Clock,
   ChevronRight,
   ShieldAlert,
-  BarChart3,
-  PieChart,
-  UserCheck
+  UserCheck,
+  X
 } from 'lucide-react';
 import { useCrm } from '../../context/CrmContext';
 import { SalesLeadDashboard } from './dashboards/SalesLeadDashboard';
@@ -47,6 +45,8 @@ export const DashboardModule: React.FC<DashboardModuleProps> = (props) => {
   } = useCrm();
 
   const [dateRange, setDateRange] = useState<'Today' | 'This Week' | 'This Month' | 'Year-to-Date'>('This Month');
+  const [dismissedAlerts, setDismissedAlerts] = useState<Record<string, boolean>>({});
+  const dismissAlert = (key: string) => setDismissedAlerts((prev) => ({ ...prev, [key]: true }));
 
   // Role-Specific Dashboard Dispatcher
   if (currentRole === 'Sales Lead') {
@@ -104,20 +104,97 @@ export const DashboardModule: React.FC<DashboardModuleProps> = (props) => {
 
   const unassignedLead = leads.find((l) => !l.assignedTo || l.assignedTo === 'Unassigned');
 
+  const activeAlerts: Array<{
+    key: string;
+    accent: string;
+    icon: React.ReactNode;
+    label: string;
+    title: string;
+    description: string;
+    action: React.ReactNode;
+  }> = [];
+
+  if (!dismissedAlerts['meta'] && metaTokenDays <= 30) {
+    activeAlerts.push({
+      key: 'meta',
+      accent: 'border-l-amber-500',
+      icon: <ShieldAlert className="h-3.5 w-3.5 text-amber-600 shrink-0" strokeWidth={2} />,
+      label: 'Meta API',
+      title: `Token expires in ${metaTokenDays}d`,
+      description: 'OAuth renewal required to prevent dropped leads.',
+      action: (
+        <button onClick={reconnectMetaToken} className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#0F172A] hover:text-amber-700 whitespace-nowrap">
+          Re-authenticate <ArrowUpRight className="h-3 w-3" strokeWidth={2} />
+        </button>
+      ),
+    });
+  }
+
+  if (!dismissedAlerts['lead'] && unassignedLead) {
+    activeAlerts.push({
+      key: 'lead',
+      accent: 'border-l-blue-600',
+      icon: <Users className="h-3.5 w-3.5 text-blue-600 shrink-0" strokeWidth={2} />,
+      label: 'Sales Inbound',
+      title: '1 Unassigned Lead',
+      description: `${unassignedLead.name} (${unassignedLead.company}) pending 30m+.`,
+      action: (
+        <div className="flex items-center gap-1.5">
+          <button onClick={() => assignLead(unassignedLead.id, 'Ananya Roy')}
+            className="rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white px-2.5 py-1 text-[11px] font-semibold transition-colors">
+            + Ananya
+          </button>
+          <button onClick={() => assignLead(unassignedLead.id, 'Rohan Mehta')}
+            className="rounded-lg bg-white hover:bg-slate-50 border border-[#E2E8F0] text-[#0F172A] px-2.5 py-1 text-[11px] font-semibold transition-colors">
+            + Rohan
+          </button>
+        </div>
+      ),
+    });
+  }
+
+  if (!dismissedAlerts['invoice']) {
+    activeAlerts.push({
+      key: 'invoice',
+      accent: 'border-l-rose-500',
+      icon: <AlertTriangle className="h-3.5 w-3.5 text-rose-600 shrink-0" strokeWidth={2} />,
+      label: 'Overdue · 7d Late',
+      title: '₹3.00L Pending',
+      description: 'Apex Finserve Ltd — Milestone 2 compliance settlement.',
+      action: (
+        <button onClick={() => sendWhatsAppReminder('inv_02')} className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-rose-700 hover:text-rose-900 whitespace-nowrap">
+          WhatsApp Alert <ArrowUpRight className="h-3 w-3" strokeWidth={2} />
+        </button>
+      ),
+    });
+  }
+
+  if (!dismissedAlerts['project'] && delayedProjects.length > 0) {
+    activeAlerts.push({
+      key: 'project',
+      accent: 'border-l-amber-500',
+      icon: <Clock className="h-3.5 w-3.5 text-amber-600 shrink-0" strokeWidth={2} />,
+      label: 'Project Health',
+      title: `${delayedProjects.length} Delayed Milestone`,
+      description: 'Apex Banking Compliance Portal — UAT & RBI Signoff pending.',
+      action: (
+        <button onClick={() => setActiveTab('projects')} className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#0F172A] hover:text-slate-700 whitespace-nowrap">
+          View Blocker <ArrowUpRight className="h-3 w-3" strokeWidth={2} />
+        </button>
+      ),
+    });
+  }
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
 
       {/* ── Page Header ── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-zinc-200">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[#E2E8F0]">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-[22px] font-semibold tracking-[-0.03em] text-zinc-950">Executive Dashboard</h1>
-            <span className="inline-flex items-center gap-1.5 rounded-[5px] bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              Live
-            </span>
+            <h1 className="text-[22px] font-semibold tracking-[-0.03em] text-[#0F172A]">Executive Dashboard</h1>
           </div>
-          <p className="text-[12.5px] text-zinc-500 mt-0.5">
+          <p className="text-[12.5px] text-[#64748B] mt-0.5">
             Consolidated metrics — Sales, Delivery, Cashflow & Team.
           </p>
         </div>
@@ -130,111 +207,39 @@ export const DashboardModule: React.FC<DashboardModuleProps> = (props) => {
         </div>
       </div>
 
-      {/* ── Action Alerts ── */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
-
-        {/* Meta token */}
-        <div className="ent-card p-4" style={{ borderColor: '#fcd34d', background: 'rgba(255,251,235,0.5)' }}>
-          <div className="flex items-center gap-2.5 mb-2.5">
-            <div className="flex h-7 w-7 items-center justify-center rounded-[7px] bg-amber-100">
-              <ShieldAlert className="h-3.5 w-3.5 text-amber-700" strokeWidth={2} />
-            </div>
-            <div>
-              <p className="section-label text-amber-700">Meta API</p>
-              <p className="text-[13px] font-semibold text-zinc-900 leading-tight">Expires in {metaTokenDays}d</p>
-            </div>
-          </div>
-          <p className="text-[11px] text-zinc-500 leading-relaxed">OAuth token renewal required to prevent dropped leads.</p>
-          <button onClick={reconnectMetaToken} className="mt-2.5 flex items-center gap-1 text-[11.5px] font-semibold text-amber-800 hover:text-amber-900">
-            Re-authenticate <ArrowUpRight className="h-3 w-3" strokeWidth={2} />
-          </button>
-        </div>
-
-        {/* Unassigned lead */}
-        <div className="ent-card p-4" style={{ borderColor: unassignedLead ? '#93c5fd' : '#6ee7b7', background: unassignedLead ? 'rgba(239,246,255,0.5)' : 'rgba(240,253,244,0.5)' }}>
-          <div className="flex items-center justify-between mb-2.5">
-            <div className="flex items-center gap-2.5">
-              <div className={`flex h-7 w-7 items-center justify-center rounded-[7px] ${unassignedLead ? 'bg-blue-100' : 'bg-emerald-100'}`}>
-                {unassignedLead
-                  ? <Users className="h-3.5 w-3.5 text-blue-700" strokeWidth={2} />
-                  : <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" strokeWidth={2} />}
-              </div>
-              <div>
-                <p className={`section-label ${unassignedLead ? 'text-blue-700' : 'text-emerald-700'}`}>Sales Inbound</p>
-                <p className="text-[13px] font-semibold text-zinc-900 leading-tight">
-                  {unassignedLead ? '1 Unassigned Lead' : 'All Assigned'}
+      {/* ── Compact Dismissible Action Strips (Active Exceptions Only) ── */}
+      {activeAlerts.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {activeAlerts.map((alert) => (
+            <div
+              key={alert.key}
+              className={`ent-card border-l-[3px] ${alert.accent} px-4 py-3 flex items-start justify-between gap-3`}
+            >
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  {alert.icon}
+                  <span className="section-label">{alert.label}</span>
+                </div>
+                <p className="text-[13px] font-semibold text-[#0F172A] mt-1 leading-tight tabular-nums">{alert.title}</p>
+                <p className="text-[11.5px] text-[#64748B] mt-0.5 leading-snug truncate" title={alert.description}>
+                  {alert.description}
                 </p>
+                <div className="mt-2">{alert.action}</div>
               </div>
-            </div>
-            {unassignedLead && (
-              <span className="rounded-[4px] bg-rose-100 border border-rose-200 px-1.5 py-0.5 text-[9px] font-bold text-rose-700">30m+</span>
-            )}
-          </div>
-          <p className="text-[11px] text-zinc-500 leading-relaxed">
-            {unassignedLead ? `${unassignedLead.name} (${unassignedLead.company}) pending.` : 'Zero unassigned leads. All opportunities active.'}
-          </p>
-          {unassignedLead ? (
-            <div className="mt-2.5 flex items-center gap-1.5">
-              <button onClick={() => assignLead(unassignedLead.id, 'Ananya Roy')}
-                className="rounded-[6px] bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 text-[10.5px] font-semibold transition-colors">
-                + Ananya
-              </button>
-              <button onClick={() => assignLead(unassignedLead.id, 'Rohan Mehta')}
-                className="rounded-[6px] bg-white hover:bg-zinc-50 border border-zinc-200 text-zinc-700 px-2 py-1 text-[10.5px] font-semibold transition-colors">
-                + Rohan
+              <button
+                onClick={() => dismissAlert(alert.key)}
+                title="Dismiss"
+                className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors shrink-0"
+              >
+                <X className="h-3.5 w-3.5" />
               </button>
             </div>
-          ) : (
-            <button onClick={() => setActiveTab('leads')} className="mt-2.5 flex items-center gap-1 text-[11.5px] font-semibold text-emerald-700 hover:text-emerald-900">
-              View Pipeline <ArrowUpRight className="h-3 w-3" strokeWidth={2} />
-            </button>
-          )}
+          ))}
         </div>
-
-        {/* Overdue invoice */}
-        <div className="ent-card p-4" style={{ borderColor: '#fca5a5', background: 'rgba(255,241,242,0.5)' }}>
-          <div className="flex items-center justify-between mb-2.5">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-7 w-7 items-center justify-center rounded-[7px] bg-rose-100">
-                <AlertTriangle className="h-3.5 w-3.5 text-rose-700" strokeWidth={2} />
-              </div>
-              <div>
-                <p className="section-label text-rose-700">Overdue Invoice</p>
-                <p className="text-[13px] font-semibold text-zinc-900 leading-tight">₹3,00,000 Pending</p>
-              </div>
-            </div>
-            <span className="rounded-[4px] bg-rose-100 border border-rose-200 px-1.5 py-0.5 text-[9px] font-bold text-rose-700">7d Late</span>
-          </div>
-          <p className="text-[11px] text-zinc-500 leading-relaxed">Apex Finserve Ltd — Milestone 2 compliance settlement.</p>
-          <button onClick={() => sendWhatsAppReminder('inv_02')} className="mt-2.5 flex items-center gap-1 text-[11.5px] font-semibold text-rose-800 hover:text-rose-900">
-            Dispatch WhatsApp Alert <ArrowUpRight className="h-3 w-3" strokeWidth={2} />
-          </button>
-        </div>
-
-        {/* Project delay */}
-        <div className="ent-card p-4" style={{ borderColor: '#e4e4e7', background: 'rgba(250,250,250,0.8)' }}>
-          <div className="flex items-center justify-between mb-2.5">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-7 w-7 items-center justify-center rounded-[7px] bg-zinc-200">
-                <Clock className="h-3.5 w-3.5 text-zinc-700" strokeWidth={2} />
-              </div>
-              <div>
-                <p className="section-label">Project Health</p>
-                <p className="text-[13px] font-semibold text-zinc-900 leading-tight">1 Delayed Milestone</p>
-              </div>
-            </div>
-            <span className="rounded-[4px] bg-amber-100 border border-amber-200 px-1.5 py-0.5 text-[9px] font-bold text-amber-700">Review</span>
-          </div>
-          <p className="text-[11px] text-zinc-500 leading-relaxed">Apex Banking Compliance Portal — UAT & RBI Signoff pending.</p>
-          <button onClick={() => setActiveTab('projects')} className="mt-2.5 flex items-center gap-1 text-[11.5px] font-semibold text-zinc-800 hover:text-zinc-950">
-            View Task Blocker <ArrowUpRight className="h-3 w-3" strokeWidth={2} />
-          </button>
-        </div>
-
-      </div>
+      )}
 
       {/* ── Primary KPI Cards ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
 
         <div className="ent-card ent-card-hover p-5">
           <div className="flex items-center justify-between mb-3">

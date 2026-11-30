@@ -1,14 +1,17 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Bell,
   CheckCircle2,
   Clock,
   Layers,
   ChevronDown,
-  Zap,
   ExternalLink,
   Settings,
-  LogOut
+  LogOut,
+  Search,
+  Building2,
+  ShieldCheck,
+  X
 } from 'lucide-react';
 import { useCrm } from '../../context/CrmContext';
 import { UserRole } from '../../types';
@@ -24,15 +27,22 @@ export const Navbar: React.FC = () => {
     notifications,
     markNotificationRead,
     clearAllNotifications,
-    simulateIncomingLead,
     setActiveTab,
     showToast,
-    logout
+    logout,
+    leads,
+    invoices,
+    projects
   } = useCrm();
 
   const [showNotifications, setShowNotifications] = useState(false);
-  const [showRoleMenu, setShowRoleMenu] = useState(false);
+  const [showAvatarMenu, setShowAvatarMenu] = useState(false);
+  const [showHealthPopover, setShowHealthPopover] = useState(false);
+  const [showCommandBar, setShowCommandBar] = useState(false);
+  const [commandQuery, setCommandQuery] = useState('');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const unreadCount = notifications.filter(n => !n.read).length;
 
@@ -42,164 +52,203 @@ export const Navbar: React.FC = () => {
   ];
 
   const roleColors: Record<string, string> = {
-    'Super Admin': 'bg-zinc-900',
-    'Sales Lead': 'bg-blue-500',
-    'Project Manager': 'bg-violet-500',
+    'Super Admin': 'bg-slate-900',
+    'Sales Lead': 'bg-blue-600',
+    'Project Manager': 'bg-violet-600',
     'Developer': 'bg-orange-500',
-    'HR Manager': 'bg-pink-500',
-    'Finance Officer': 'bg-emerald-500',
-    'Client': 'bg-teal-500',
+    'HR Manager': 'bg-pink-600',
+    'Finance Officer': 'bg-emerald-600',
+    'Client': 'bg-teal-600',
   };
 
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowCommandBar(prev => !prev);
+      } else if (e.key === 'Escape') {
+        setShowCommandBar(false);
+        setShowAvatarMenu(false);
+        setShowNotifications(false);
+        setShowHealthPopover(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  useEffect(() => {
+    if (showCommandBar) {
+      setTimeout(() => searchInputRef.current?.focus(), 40);
+    } else {
+      setCommandQuery('');
+    }
+  }, [showCommandBar]);
+
+  const q = commandQuery.trim().toLowerCase();
+  const quickNavItems = currentRole === 'Client'
+    ? [
+        { label: 'Client Portal', tab: 'client-portal' },
+        { label: 'Support Chat', tab: 'chat' },
+      ]
+    : [
+        { label: 'Executive Dashboard', tab: 'dashboard' },
+        { label: 'Meta Ads & Leads', tab: 'meta' },
+        { label: 'Pipeline & Leads', tab: 'leads' },
+        { label: 'Operations & Tasks', tab: 'projects' },
+        { label: 'Team Chat', tab: 'chat' },
+        { label: 'HR & Attendance', tab: 'hr' },
+        { label: 'Finance & Billing', tab: 'finance' },
+        { label: 'Reports & Audit', tab: 'reports' },
+      ];
+
+  const matchedLeads = q && currentRole !== 'Client'
+    ? leads.filter(l => l.name.toLowerCase().includes(q) || l.company.toLowerCase().includes(q)).slice(0, 3)
+    : [];
+  const matchedInvoices = q && currentRole !== 'Client'
+    ? invoices.filter(i => i.invoiceNumber.toLowerCase().includes(q) || i.clientName.toLowerCase().includes(q)).slice(0, 3)
+    : [];
+  const matchedProjects = q && currentRole !== 'Client'
+    ? projects.filter(p => p.title.toLowerCase().includes(q) || p.clientCompany.toLowerCase().includes(q)).slice(0, 3)
+    : [];
+
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-zinc-200 bg-white/95 backdrop-blur-sm"
-      style={{ boxShadow: '0 1px 0 rgba(9,9,11,0.06)' }}>
-      <div className="flex h-[60px] items-center justify-between px-3 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-40 w-full border-b border-[#E2E8F0] bg-white/95 backdrop-blur-sm">
+      <div className="flex h-[56px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
 
-        {/* Brand */}
-        <div className="flex items-center gap-3 sm:gap-5 shrink-0">
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-zinc-950 shadow-sm shrink-0">
-              <Layers className="h-4 w-4 text-white" strokeWidth={1.75} />
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[14px] sm:text-[15px] font-semibold tracking-[-0.03em] text-zinc-950 whitespace-nowrap">SMARTINDIA</span>
-              <span className={`hidden sm:inline-flex items-center gap-1 rounded-[5px] px-1.5 py-0.5 text-[10px] font-semibold tracking-wide border whitespace-nowrap ${
-                currentRole === 'Client'
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  : 'bg-zinc-100 text-zinc-600 border-zinc-200'
-              }`}>
-                {currentRole === 'Client' ? 'Client Portal' : 'Enterprise CRM'}
-              </span>
-            </div>
+        {/* 1. Brand + Single Subtle System Health Dot */}
+        <div className="relative flex items-center gap-2.5 shrink-0">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0F172A] shrink-0">
+            <Layers className="h-4 w-4 text-white" strokeWidth={1.75} />
           </div>
+          <span className="text-[14px] sm:text-[15px] font-semibold tracking-[-0.025em] text-[#0F172A] whitespace-nowrap">
+            SMARTINDIA
+          </span>
 
-          <div className="hidden xl:flex items-center gap-2 pl-5 border-l border-zinc-200 text-[11px] text-zinc-500">
-            <span className="relative flex h-1.5 w-1.5">
+          <button
+            onClick={() => setShowHealthPopover(!showHealthPopover)}
+            title="System Health & Region"
+            className="flex items-center justify-center h-5 w-5 rounded-full hover:bg-slate-100 transition-colors"
+          >
+            <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />
-              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
             </span>
-            <span>HQ: <strong className="text-zinc-800 font-medium">Mumbai</strong></span>
-            <span className="text-zinc-300">·</span>
-            <span className="text-emerald-600 font-medium">All Systems Go</span>
-          </div>
+          </button>
+
+          {showHealthPopover && (
+            <div
+              className="absolute left-0 top-11 w-64 rounded-xl border border-[#E2E8F0] bg-white p-3.5 z-50"
+              style={{ boxShadow: '0 10px 25px -4px rgba(15, 23, 42, 0.12)' }}
+              onMouseLeave={() => setShowHealthPopover(false)}
+            >
+              <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-100">
+                <div className="flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                  <span className="text-[11px] font-semibold text-[#0F172A]">All Systems Operational</span>
+                </div>
+                <span className="num-mono text-[10px] font-medium text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">99.98% SLA</span>
+              </div>
+              <div className="space-y-1.5 text-[11px]">
+                <div className="flex items-center justify-between">
+                  <span className="text-[#64748B]">Entity</span>
+                  <span className="font-medium text-[#0F172A]">SmartIndia Pvt. Ltd.</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[#64748B]">Region</span>
+                  <span className="num-mono text-[#0F172A]">ap-south-1 (Mumbai)</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[#64748B]">Workspace</span>
+                  <span className="font-medium text-[#0F172A]">{currentRole === 'Client' ? 'Client Portal' : 'Enterprise CRM'}</span>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Controls */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        {/* 2. Centered Global Command Bar (Cmd + K) */}
+        <div className="hidden md:flex flex-1 max-w-md mx-auto">
+          <button
+            onClick={() => setShowCommandBar(true)}
+            className="w-full flex items-center justify-between gap-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-white hover:border-slate-300 px-3 py-1.5 text-[12px] text-[#64748B] transition-colors"
+          >
+            <span className="flex items-center gap-2 truncate">
+              <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" strokeWidth={2} />
+              <span className="truncate">Search leads, invoices, or run actions...</span>
+            </span>
+            <kbd className="hidden lg:inline-flex items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-500 shrink-0">
+              ⌘K
+            </kbd>
+          </button>
+        </div>
 
-          {currentRole !== 'Client' && (
-            <>
-              <button onClick={simulateIncomingLead}
-                className="group hidden xl:inline-flex items-center gap-1.5 rounded-[7px] border border-zinc-200 bg-white hover:bg-zinc-50 px-2.5 py-1.5 text-[11.5px] font-medium text-zinc-600 transition-colors"
-                title="Inject test lead">
-                <Zap className="h-3.5 w-3.5 text-zinc-400 group-hover:text-amber-500 transition-colors" strokeWidth={2} />
-                Test Lead
-              </button>
+        {/* 3 & 4. Right Controls: Notifications + Consolidated Avatar Dropdown */}
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Mobile Search Icon */}
+          <button
+            onClick={() => setShowCommandBar(true)}
+            className="md:hidden flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-slate-500 hover:text-[#0F172A] hover:bg-slate-50 transition-colors"
+            title="Search (Cmd+K)"
+          >
+            <Search className="h-4 w-4" strokeWidth={1.75} />
+          </button>
 
-              <button onClick={toggleCheckIn}
-                className={`hidden md:inline-flex items-center gap-1.5 rounded-[7px] px-2.5 py-1.5 text-[11.5px] font-medium border transition-colors ${
-                  todayCheckedIn
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-                    : 'border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100'
-                }`}>
-                {todayCheckedIn
-                  ? <><CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" strokeWidth={2} /><span>09:05</span></>
-                  : <><Clock className="h-3.5 w-3.5 text-amber-600" strokeWidth={2} /><span>Check In</span></>}
-              </button>
-            </>
-          )}
-
-          {/* Role indicator / switcher (Locked for Client role) */}
-          {currentRole === 'Client' ? (
-            <div className="flex items-center gap-1.5 sm:gap-2 rounded-[7px] border border-blue-200 bg-blue-50/80 px-2.5 py-1.5 text-[11px] sm:text-[11.5px] font-medium text-blue-900 whitespace-nowrap">
-              <span className="h-2 w-2 rounded-full bg-blue-600 shrink-0" />
-              <span className="font-semibold">Client Portal</span>
-            </div>
-          ) : (
-            <div className="relative shrink-0">
-              <button onClick={() => setShowRoleMenu(!showRoleMenu)}
-                className="flex items-center gap-1.5 sm:gap-2 rounded-[7px] border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 px-2 sm:pl-2.5 sm:pr-2 py-1.5 text-[11px] sm:text-[11.5px] font-medium text-zinc-700 transition-colors whitespace-nowrap">
-                <span className={`h-2 w-2 rounded-full shrink-0 ${roleColors[currentRole] || 'bg-zinc-400'}`} />
-                <span className="font-semibold text-zinc-900 truncate max-w-[80px] sm:max-w-none">{currentRole}</span>
-                <ChevronDown className={`h-3.5 w-3.5 text-zinc-400 transition-transform duration-200 ${showRoleMenu ? 'rotate-180' : ''}`} strokeWidth={2} />
-              </button>
-              {showRoleMenu && (
-                <div className="absolute right-0 mt-1.5 w-52 rounded-xl border border-zinc-200 bg-white py-1.5 z-50"
-                  style={{ boxShadow: '0 8px 24px -4px rgba(9,9,11,0.12), 0 2px 8px -2px rgba(9,9,11,0.08)' }}
-                  onMouseLeave={() => setShowRoleMenu(false)}>
-                  <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-zinc-400 border-b border-zinc-100 mb-1">
-                    Switch Role
-                  </div>
-                  {roles.map((r) => (
-                    <button key={r} onClick={() => { 
-                      setCurrentRole(r); 
-                      setShowRoleMenu(false); 
-                      showToast(`Switched to ${r} view`); 
-                      if (r === 'Client') {
-                        setActiveTab('client-portal');
-                      }
-                    }}
-                      className={`flex w-full items-center gap-2.5 px-3 py-2 text-[12px] font-medium transition-colors ${
-                        currentRole === r ? 'text-zinc-900 bg-zinc-50' : 'text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900'
-                      }`}>
-                      <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${roleColors[r] || 'bg-zinc-300'}`} />
-                      <span className="flex-1 text-left">{r}</span>
-                      {currentRole === r && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" strokeWidth={2} />}
-                    </button>
-                  ))}
-                  <div className="border-t border-zinc-100 mt-1 pt-1">
-                    <button 
-                      onClick={() => {
-                        setShowRoleMenu(false);
-                        logout();
-                      }}
-                      className="flex w-full items-center gap-2.5 px-3 py-2 text-[12px] font-medium text-rose-600 hover:bg-rose-50 transition-colors"
-                    >
-                      <LogOut className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-                      <span className="flex-1 text-left">Sign Out Session</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Notifications */}
+          {/* Notifications Bell */}
           <div className="relative">
-            <button onClick={() => setShowNotifications(!showNotifications)}
-              className="relative flex h-8 w-8 items-center justify-center rounded-[7px] border border-zinc-200 bg-white text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50 transition-colors">
+            <button
+              onClick={() => {
+                setShowNotifications(!showNotifications);
+                setShowAvatarMenu(false);
+              }}
+              className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-slate-500 hover:text-[#0F172A] hover:bg-slate-50 transition-colors"
+              title="Notifications"
+            >
               <Bell className="h-4 w-4" strokeWidth={1.75} />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-rose-500 text-[9px] font-bold text-white">
+                <span className="absolute -top-1 -right-1 flex h-[17px] min-w-[17px] px-1 items-center justify-center rounded-full bg-rose-500 text-[9px] font-bold text-white tabular-nums">
                   {unreadCount}
                 </span>
               )}
             </button>
+
             {showNotifications && (
-              <div className="absolute right-0 mt-1.5 w-80 sm:w-96 rounded-xl border border-zinc-200 bg-white z-50 overflow-hidden"
-                style={{ boxShadow: '0 8px 24px -4px rgba(9,9,11,0.12)' }}
-                onMouseLeave={() => setShowNotifications(false)}>
-                <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-100">
+              <div
+                className="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl border border-[#E2E8F0] bg-white z-50 overflow-hidden"
+                style={{ boxShadow: '0 10px 25px -4px rgba(15, 23, 42, 0.12)' }}
+                onMouseLeave={() => setShowNotifications(false)}
+              >
+                <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
                   <div className="flex items-center gap-2">
-                    <span className="text-[12px] font-semibold text-zinc-900">Notifications</span>
+                    <span className="text-[12px] font-semibold text-[#0F172A]">Notifications</span>
                     {unreadCount > 0 && (
-                      <span className="rounded-full bg-rose-50 border border-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-600">{unreadCount} new</span>
+                      <span className="rounded-full bg-rose-50 border border-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-600 tabular-nums">
+                        {unreadCount} new
+                      </span>
                     )}
                   </div>
                   {unreadCount > 0 && (
-                    <button onClick={clearAllNotifications} className="text-[11px] text-zinc-500 hover:text-zinc-800 font-medium">Mark all read</button>
+                    <button onClick={clearAllNotifications} className="text-[11px] text-[#64748B] hover:text-[#0F172A] font-medium">
+                      Mark all read
+                    </button>
                   )}
                 </div>
-                <div className="max-h-[320px] overflow-y-auto divide-y divide-zinc-50">
+                <div className="max-h-[320px] overflow-y-auto divide-y divide-slate-100">
                   {notifications.map((n) => (
-                    <div key={n.id} onClick={() => { markNotificationRead(n.id); if (n.actionTargetTab) setActiveTab(n.actionTargetTab); setShowNotifications(false); }}
-                      className={`group px-4 py-3 transition-colors cursor-pointer ${n.read ? 'bg-white' : 'bg-zinc-50/60'} hover:bg-zinc-50`}>
+                    <div
+                      key={n.id}
+                      onClick={() => {
+                        markNotificationRead(n.id);
+                        if (n.actionTargetTab) setActiveTab(n.actionTargetTab);
+                        setShowNotifications(false);
+                      }}
+                      className={`group px-4 py-3 transition-colors cursor-pointer ${n.read ? 'bg-white' : 'bg-slate-50/70'} hover:bg-slate-50`}
+                    >
                       <div className="flex items-start justify-between gap-3">
-                        <span className="text-[12px] font-semibold text-zinc-900 leading-snug">{n.title}</span>
-                        <span className="text-[10px] text-zinc-400 whitespace-nowrap font-medium shrink-0">{n.timestamp}</span>
+                        <span className="text-[12px] font-semibold text-[#0F172A] leading-snug">{n.title}</span>
+                        <span className="text-[10px] text-slate-400 whitespace-nowrap font-medium shrink-0 tabular-nums">{n.timestamp}</span>
                       </div>
-                      <p className="mt-0.5 text-[11px] text-zinc-500 leading-relaxed">{n.description}</p>
+                      <p className="mt-0.5 text-[11px] text-[#64748B] leading-relaxed">{n.description}</p>
                       {n.actionLabel && (
                         <div className="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-emerald-600">
                           <span>{n.actionLabel}</span>
@@ -213,39 +262,237 @@ export const Navbar: React.FC = () => {
             )}
           </div>
 
-          <button onClick={() => setIsSettingsOpen(true)}
-            className="flex h-8 w-8 items-center justify-center rounded-[7px] border border-zinc-200 bg-white text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50 transition-colors">
-            <Settings className="h-4 w-4" strokeWidth={1.75} />
-          </button>
+          {/* Consolidated Avatar Dropdown Menu */}
+          <div className="relative">
+            <button
+              onClick={() => {
+                setShowAvatarMenu(!showAvatarMenu);
+                setShowNotifications(false);
+              }}
+              className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 pl-1.5 pr-2.5 py-1 transition-colors"
+            >
+              <img
+                src={currentRole === 'Client' ? 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80' : currentUser.avatar}
+                alt={currentRole === 'Client' ? 'Rajesh K. Singhania' : currentUser.name}
+                className="h-6 w-6 rounded-full object-cover ring-1 ring-slate-200 shrink-0"
+                onError={(e) => { e.currentTarget.src = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'; }}
+              />
+              <div className="hidden sm:block text-left">
+                <p className="text-[12px] font-semibold text-[#0F172A] leading-none">
+                  {currentRole === 'Client' ? 'Rajesh K. Singhania' : currentUser.name}
+                </p>
+                <p className="text-[10px] text-[#64748B] leading-none mt-0.5">
+                  {currentRole}
+                </p>
+              </div>
+              <ChevronDown className={`h-3.5 w-3.5 text-slate-400 transition-transform duration-150 ${showAvatarMenu ? 'rotate-180' : ''}`} strokeWidth={2} />
+            </button>
 
-          <div className="flex items-center gap-2.5 pl-2 ml-1 border-l border-zinc-200">
-            <img 
-              src={currentRole === 'Client' ? 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80' : currentUser.avatar} 
-              alt={currentRole === 'Client' ? 'Rajesh K. Singhania' : currentUser.name} 
-              className="h-7 w-7 rounded-full object-cover ring-1 ring-zinc-200" 
-              onError={(e) => { e.currentTarget.src = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'; }}
-            />
-            <div className="hidden lg:block">
-              <p className="text-[12px] font-semibold text-zinc-900 leading-none">
-                {currentRole === 'Client' ? 'Rajesh K. Singhania' : currentUser.name}
-              </p>
-              <p className="text-[10px] text-zinc-400 leading-none mt-0.5">
-                {currentRole === 'Client' ? 'Client Stakeholder' : currentUser.designation}
-              </p>
-            </div>
+            {showAvatarMenu && (
+              <div
+                className="absolute right-0 mt-2 w-64 rounded-xl border border-[#E2E8F0] bg-white py-2 z-50"
+                style={{ boxShadow: '0 10px 25px -4px rgba(15, 23, 42, 0.12)' }}
+                onMouseLeave={() => setShowAvatarMenu(false)}
+              >
+                {/* User Identity & Entity */}
+                <div className="px-3.5 pb-2.5 border-b border-slate-100">
+                  <p className="text-[12.5px] font-semibold text-[#0F172A]">
+                    {currentRole === 'Client' ? 'Rajesh K. Singhania' : currentUser.name}
+                  </p>
+                  <p className="text-[11px] text-[#64748B]">
+                    {currentRole === 'Client' ? 'Client Stakeholder' : currentUser.designation}
+                  </p>
+                  <div className="mt-2 flex items-center justify-between text-[10px] text-[#64748B] bg-[#F8FAFC] border border-[#E2E8F0] rounded-md px-2 py-1">
+                    <span className="flex items-center gap-1 font-medium">
+                      <Building2 className="h-3 w-3 text-slate-400" />
+                      SmartIndia Pvt. Ltd.
+                    </span>
+                    <span className="num-mono text-slate-500">ap-south-1</span>
+                  </div>
+                </div>
+
+                {/* Attendance Check-in (non-Client) */}
+                {currentRole !== 'Client' && (
+                  <div className="px-2 py-1.5 border-b border-slate-100">
+                    <button
+                      onClick={() => {
+                        toggleCheckIn();
+                        setShowAvatarMenu(false);
+                      }}
+                      className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-[12px] font-medium hover:bg-slate-50 transition-colors"
+                    >
+                      <span className="flex items-center gap-2 text-[#0F172A]">
+                        {todayCheckedIn ? (
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" strokeWidth={2} />
+                        ) : (
+                          <Clock className="h-3.5 w-3.5 text-amber-600" strokeWidth={2} />
+                        )}
+                        <span>{todayCheckedIn ? 'Checked In (09:05)' : 'Check In Now'}</span>
+                      </span>
+                      <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+                        todayCheckedIn ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
+                      }`}>
+                        {todayCheckedIn ? 'Active' : 'Pending'}
+                      </span>
+                    </button>
+                  </div>
+                )}
+
+                {/* Role Switcher (Hidden for Client role) */}
+                {currentRole !== 'Client' && (
+                  <div className="px-2 py-1.5 border-b border-slate-100">
+                    <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
+                      Switch Role View
+                    </div>
+                    <div className="max-h-44 overflow-y-auto space-y-0.5">
+                      {roles.map((r) => (
+                        <button
+                          key={r}
+                          onClick={() => {
+                            setCurrentRole(r);
+                            setShowAvatarMenu(false);
+                            showToast(`Switched to ${r} view`);
+                            if (r === 'Client') setActiveTab('client-portal');
+                          }}
+                          className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[12px] font-medium transition-colors ${
+                            currentRole === r ? 'text-[#0F172A] bg-slate-100 font-semibold' : 'text-[#475569] hover:bg-slate-50 hover:text-[#0F172A]'
+                          }`}
+                        >
+                          <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${roleColors[r] || 'bg-slate-300'}`} />
+                          <span className="flex-1 text-left">{r}</span>
+                          {currentRole === r && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" strokeWidth={2} />}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Settings & Sign Out */}
+                <div className="px-2 pt-1.5 space-y-0.5">
+                  <button
+                    onClick={() => {
+                      setShowAvatarMenu(false);
+                      setIsSettingsOpen(true);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[12px] font-medium text-[#475569] hover:bg-slate-50 hover:text-[#0F172A] transition-colors"
+                  >
+                    <Settings className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.75} />
+                    <span>Workspace Settings</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setShowAvatarMenu(false);
+                      logout();
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[12px] font-medium text-rose-600 hover:bg-rose-50 transition-colors"
+                  >
+                    <LogOut className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+                    <span>Sign Out</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
-
-          <button 
-            onClick={logout}
-            title="Log out session"
-            className="flex items-center gap-1.5 h-8 px-2 sm:px-2.5 rounded-[7px] border border-zinc-200 bg-white text-zinc-600 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50/60 transition-colors text-[11.5px] font-medium"
-          >
-            <LogOut className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-            <span className="hidden sm:inline">Logout</span>
-          </button>
-
         </div>
       </div>
+
+      {/* Global Command Bar Modal (Cmd+K) */}
+      {showCommandBar && (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/40 backdrop-blur-[2px] pt-20 px-4"
+          onClick={() => setShowCommandBar(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-xl border border-[#E2E8F0] bg-white overflow-hidden"
+            style={{ boxShadow: '0 20px 40px -8px rgba(15, 23, 42, 0.2)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[#E2E8F0]">
+              <Search className="h-4 w-4 text-slate-400 shrink-0" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={commandQuery}
+                onChange={(e) => setCommandQuery(e.target.value)}
+                placeholder="Search leads, invoices, projects, or jump to module..."
+                className="flex-1 text-[13px] text-[#0F172A] placeholder:text-slate-400 outline-none bg-transparent"
+              />
+              <button
+                onClick={() => setShowCommandBar(false)}
+                className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="max-h-80 overflow-y-auto p-2 space-y-2">
+              {matchedLeads.length > 0 && (
+                <div>
+                  <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">Leads</div>
+                  {matchedLeads.map((l) => (
+                    <button
+                      key={l.id}
+                      onClick={() => { setActiveTab('leads'); setShowCommandBar(false); }}
+                      className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-[12px] hover:bg-slate-50 text-left"
+                    >
+                      <span className="font-medium text-[#0F172A]">{l.name} <span className="text-[#64748B]">· {l.company}</span></span>
+                      <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">{l.stage}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {matchedInvoices.length > 0 && (
+                <div>
+                  <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">Invoices</div>
+                  {matchedInvoices.map((inv) => (
+                    <button
+                      key={inv.id}
+                      onClick={() => { setActiveTab('finance'); setShowCommandBar(false); }}
+                      className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-[12px] hover:bg-slate-50 text-left"
+                    >
+                      <span className="font-medium text-[#0F172A]"><span className="num-mono">{inv.invoiceNumber}</span> · {inv.clientName}</span>
+                      <span className="num-mono text-[11px] font-semibold text-[#0F172A]">₹{(inv.total / 100000).toFixed(2)}L</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {matchedProjects.length > 0 && (
+                <div>
+                  <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">Projects</div>
+                  {matchedProjects.map((p) => (
+                    <button
+                      key={p.id}
+                      onClick={() => { setActiveTab('projects'); setShowCommandBar(false); }}
+                      className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-[12px] hover:bg-slate-50 text-left"
+                    >
+                      <span className="font-medium text-[#0F172A]">{p.title}</span>
+                      <span className="text-[10px] text-[#64748B]">{p.clientCompany}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div>
+                <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">Quick Navigation</div>
+                {quickNavItems
+                  .filter(item => !q || item.label.toLowerCase().includes(q))
+                  .map((item) => (
+                    <button
+                      key={item.tab}
+                      onClick={() => { setActiveTab(item.tab); setShowCommandBar(false); }}
+                      className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-[12.5px] font-medium text-[#0F172A] hover:bg-slate-50"
+                    >
+                      <span>{item.label}</span>
+                      <span className="text-[10px] text-[#64748B]">Jump →</span>
+                    </button>
+                  ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
     </header>

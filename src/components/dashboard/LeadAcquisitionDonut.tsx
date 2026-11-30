@@ -45,7 +45,7 @@ export const LeadAcquisitionDonut: React.FC = () => {
   let accumulatedPercent = 0;
 
   return (
-    <div className="ent-card p-5 relative bg-white border border-zinc-200 shadow-xs flex flex-col justify-between">
+    <div className="ent-card p-5 relative flex flex-col justify-between">
       
       {/* Header */}
       <div>
@@ -92,8 +92,8 @@ export const LeadAcquisitionDonut: React.FC = () => {
                 cy="70"
                 r={radius}
                 fill="none"
-                stroke="#f4f4f5"
-                strokeWidth="14"
+                stroke="#f1f5f9"
+                strokeWidth="9"
               />
 
               {/* Segments */}
@@ -111,7 +111,7 @@ export const LeadAcquisitionDonut: React.FC = () => {
                     r={radius}
                     fill="none"
                     stroke={ch.strokeColor}
-                    strokeWidth={isHovered ? 17 : 13}
+                    strokeWidth={isHovered ? 12 : 9}
                     strokeDasharray={strokeDasharray}
                     strokeDashoffset={strokeDashoffset}
                     strokeLinecap="butt"
@@ -123,14 +123,14 @@ export const LeadAcquisitionDonut: React.FC = () => {
               })}
             </svg>
 
-            {/* Inner Center Label */}
-            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
-              <span className="num-mono text-[18px] font-extrabold text-zinc-950 leading-none">
+            {/* Inner Center Label with 24px breathing room */}
+            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center p-6">
+              <span className="num-mono text-[17px] font-extrabold text-[#0F172A] leading-none">
                 {activeChannel 
                   ? (metricView === 'volume' ? activeChannel.count : `₹${activeChannel.revenue}L`) 
                   : (metricView === 'volume' ? totalLeads : `₹${totalRevenue.toFixed(0)}L`)}
               </span>
-              <span className="text-[10px] font-medium text-zinc-400 mt-0.5">
+              <span className="text-[9.5px] font-medium text-[#64748B] mt-1 leading-tight">
                 {activeChannel ? activeChannel.source.split(' ')[0] : 'Total Inbound'}
               </span>
             </div>

@@ -34,7 +34,7 @@ const MainLayout: React.FC = () => {
   const [paymentInvoiceId, setPaymentInvoiceId] = useState<string | null>(null);
 
   return (
-    <div className="min-h-screen bg-[#f4f4f5] text-zinc-950 flex flex-col font-sans">
+    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col font-sans">
       
       {/* Dynamic Toast Notification (Bottom Right) */}
       {toastMessage && (
@@ -107,7 +107,7 @@ const AppContent: React.FC = () => {
 
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-[#f4f4f5] text-zinc-950 font-sans">
+      <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] font-sans">
         {toastMessage && (
           <div className="fixed bottom-5 right-5 z-50 animate-in fade-in slide-in-from-bottom-2 duration-150">
             <div className="flex items-center gap-2.5 rounded-[10px] border border-zinc-800 bg-zinc-950 px-4 py-2.5 text-[12px] font-medium text-white shadow-xl">

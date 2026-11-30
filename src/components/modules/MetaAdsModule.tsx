@@ -41,7 +41,8 @@ export const MetaAdsModule: React.FC = () => {
     reconnectMetaToken, 
     simulateIncomingLead,
     toggleCampaignStatus,
-    removeFieldMapping
+    removeFieldMapping,
+    setActiveTab
   } = useCrm();
 
   const [expandedLogId, setExpandedLogId] = useState<string | null>(webhookLogs[0]?.id || null);
@@ -157,28 +158,28 @@ export const MetaAdsModule: React.FC = () => {
 
       {/* Meta Ad Performance Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="ent-card p-4">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total Ad Spend</span>
-          <p className="mt-1 num-mono text-2xl font-extrabold text-slate-900">₹{(totalSpend / 1000).toFixed(0)}k</p>
-          <p className="text-[10px] text-slate-500 mt-0.5">Across 4 active campaigns</p>
+        <div className="ent-card p-5">
+          <span className="section-label">Total Ad Spend</span>
+          <p className="mt-1.5 num-mono text-2xl font-bold text-[#0F172A]">₹{(totalSpend / 100000).toFixed(2)}L</p>
+          <p className="text-[11px] text-[#64748B] mt-0.5">Across {campaigns.length} campaigns</p>
         </div>
 
-        <div className="ent-card p-4">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Leads Captured</span>
-          <p className="mt-1 num-mono text-2xl font-extrabold text-slate-900">{totalLeads}</p>
-          <p className="text-[10px] text-slate-500 mt-0.5">100% deduplicated</p>
+        <div className="ent-card p-5">
+          <span className="section-label">Leads Captured</span>
+          <p className="mt-1.5 num-mono text-2xl font-bold text-[#0F172A]">{totalLeads.toLocaleString('en-IN')}</p>
+          <p className="text-[11px] text-[#64748B] mt-0.5">100% deduplicated</p>
         </div>
 
-        <div className="ent-card p-4">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Average CPL</span>
-          <p className="mt-1 num-mono text-2xl font-extrabold text-emerald-700">₹{avgCpl}</p>
-          <p className="text-[10px] text-slate-500 mt-0.5">Cost per verified lead</p>
+        <div className="ent-card p-5">
+          <span className="section-label">Average CPL</span>
+          <p className="mt-1.5 num-mono text-2xl font-bold text-emerald-700">₹{avgCpl.toLocaleString('en-IN')}</p>
+          <p className="text-[11px] text-[#64748B] mt-0.5">Cost per verified lead</p>
         </div>
 
-        <div className="ent-card p-4">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total Impressions</span>
-          <p className="mt-1 num-mono text-2xl font-extrabold text-slate-900">{(totalImpressions / 1000).toFixed(0)}k</p>
-          <p className="text-[10px] text-slate-500 mt-0.5">{totalClicks.toLocaleString('en-IN')} Link Clicks</p>
+        <div className="ent-card p-5">
+          <span className="section-label">Total Impressions</span>
+          <p className="mt-1.5 num-mono text-2xl font-bold text-[#0F172A]">{(totalImpressions / 1000).toFixed(0)}k</p>
+          <p className="text-[11px] text-[#64748B] mt-0.5 tabular-nums">{totalClicks.toLocaleString('en-IN')} Link Clicks</p>
         </div>
       </div>
 
@@ -204,13 +205,14 @@ export const MetaAdsModule: React.FC = () => {
                 <th className="py-2.5 px-3">Clicks</th>
                 <th className="py-2.5 px-3">CTR</th>
                 <th className="py-2.5 px-3">Leads</th>
-                <th className="py-2.5 px-4 text-right">Cost Per Lead (CPL)</th>
+                <th className="py-2.5 px-3 text-right">CPL</th>
+                <th className="py-2.5 px-4 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {campaigns.map((camp) => (
-                <tr key={camp.id} className="hover:bg-slate-50/70 transition-colors">
-                  <td className="py-3 px-4 font-semibold text-slate-900">
+                <tr key={camp.id} className="hover:bg-[#F9FAFB] transition-colors group">
+                  <td className="py-3 px-4 font-semibold text-[#0F172A]">
                     {camp.name}
                   </td>
                   <td className="py-3 px-3">
@@ -243,11 +245,19 @@ export const MetaAdsModule: React.FC = () => {
                   <td className="py-3 px-3 num-mono text-slate-800">
                     {camp.ctr}%
                   </td>
-                  <td className="py-3 px-3 num-mono font-bold text-slate-900">
+                  <td className="py-3 px-3 num-mono font-bold text-[#0F172A]">
                     {camp.leads}
                   </td>
-                  <td className="py-3 px-4 text-right num-mono font-bold text-emerald-700">
-                    ₹{camp.cpl.toFixed(2)}
+                  <td className="py-3 px-3 text-right num-mono font-bold text-emerald-700">
+                    ₹{camp.cpl.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </td>
+                  <td className="py-3 px-4 text-right">
+                    <button
+                      onClick={() => setActiveTab('leads')}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#64748B] group-hover:text-[#0F172A] transition-colors whitespace-nowrap"
+                    >
+                      View Leads <ArrowRight className="h-3 w-3" />
+                    </button>
                   </td>
                 </tr>
               ))}

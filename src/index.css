@@ -1,37 +1,39 @@
 @import "tailwindcss";
 
 /* ─── DESIGN TOKEN SYSTEM ───────────────────────────────────────────────────── */
-/* Geist + Geist Mono — Swiss editorial precision for enterprise data products   */
-/* Accent: Emerald. Base: Zinc. Radius: 8px system. No AI purple. No gradients. */
+/* Inter + JetBrains Mono — Stripe / Linear-grade precision for enterprise CRM   */
+/* Canvas: #F8FAFC (Slate 50) | Surface: #FFFFFF + 1px #E2E8F0 | Text: #0F172A  */
 
 @layer base {
   :root {
-    --font-sans: 'Geist', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    --font-mono: 'Geist Mono', 'Fira Code', monospace;
+    --font-sans: var(--font-sans), 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: var(--font-mono), 'JetBrains Mono', 'Fira Code', monospace;
 
-    /* Base palette — cool zinc, not warm slate */
-    --color-bg:       #f4f4f5;   /* zinc-100 — richer than f8fafc */
-    --color-surface:  #ffffff;
-    --color-border:   #e4e4e7;   /* zinc-200 */
-    --color-border-strong: #a1a1aa; /* zinc-400 */
+    /* Base palette — Slate 50 canvas, crisp hairline borders */
+    --color-bg:            #F8FAFC; /* Slate 50 */
+    --color-surface:       #FFFFFF;
+    --color-border:        #E2E8F0; /* Slate 200 */
+    --color-border-strong: #CBD5E1; /* Slate 300 */
 
     /* Text hierarchy */
-    --color-text-primary:   #09090b; /* zinc-950 */
-    --color-text-secondary: #52525b; /* zinc-600 */
-    --color-text-tertiary:  #a1a1aa; /* zinc-400 */
+    --color-text-primary:   #0F172A; /* Slate 900 */
+    --color-text-secondary: #475569; /* Slate 600 */
+    --color-text-tertiary:  #64748B; /* Slate 500 */
 
-    /* Accent — emerald, single locked color */
-    --color-accent:        #059669; /* emerald-600 */
-    --color-accent-light:  #d1fae5; /* emerald-100 */
-    --color-accent-bg:     #f0fdf4; /* emerald-50 */
+    /* Primary & semantic accents */
+    --color-primary:       #0F172A; /* Slate 900 */
+    --color-primary-hover: #1E293B; /* Slate 800 */
+    --color-accent:        #059669; /* Emerald 600 */
+    --color-accent-light:  #D1FAE5; /* Emerald 100 */
+    --color-accent-bg:     #F0FDF4; /* Emerald 50 */
 
-    /* Elevation shadows — zinc-tinted, never pure black */
-    --shadow-xs: 0 1px 2px 0 rgba(9,9,11,0.05);
-    --shadow-sm: 0 1px 3px 0 rgba(9,9,11,0.08), 0 1px 2px -1px rgba(9,9,11,0.06);
-    --shadow-md: 0 4px 12px -2px rgba(9,9,11,0.09), 0 2px 4px -2px rgba(9,9,11,0.05);
-    --shadow-lg: 0 8px 24px -4px rgba(9,9,11,0.12), 0 4px 8px -4px rgba(9,9,11,0.06);
+    /* Elevation shadows — reserved strictly for hover, dropdowns & modals */
+    --shadow-xs: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
+    --shadow-sm: 0 1px 3px 0 rgba(15, 23, 42, 0.06), 0 1px 2px -1px rgba(15, 23, 42, 0.04);
+    --shadow-md: 0 4px 12px -2px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
+    --shadow-lg: 0 10px 25px -4px rgba(15, 23, 42, 0.12), 0 4px 8px -4px rgba(15, 23, 42, 0.06);
 
-    /* Radius — 8px system: cards=12, buttons=8, chips=6, inputs=8 */
+    /* Radius — 8px system */
     --radius-sm:   6px;
     --radius-md:   8px;
     --radius-lg:   12px;
@@ -46,8 +48,8 @@
 
   body {
     font-family: var(--font-sans);
-    font-feature-settings: "cv01", "cv03", "cv04", "cv11";  /* Geist optical improvements */
-    letter-spacing: -0.012em;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    letter-spacing: -0.011em;
     background-color: var(--color-bg);
     color: var(--color-text-primary);
   }
@@ -56,15 +58,16 @@
     text-wrap: balance;
     letter-spacing: -0.025em;
     font-weight: 600;
+    color: var(--color-text-primary);
   }
 
   p {
     text-wrap: pretty;
   }
 
-  /* Tactile active feedback — physical press simulation */
+  /* Tactile active feedback */
   button:active:not(:disabled) {
-    transform: scale(0.978) translateY(0.5px);
+    transform: scale(0.985);
   }
 
   button {
@@ -72,7 +75,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--color-primary);
     outline-offset: 2px;
     border-radius: var(--radius-sm);
   }
@@ -85,22 +88,22 @@
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
-  background: #d4d4d8; /* zinc-300 */
+  background: #CBD5E1;
   border-radius: 9999px;
 }
-::-webkit-scrollbar-thumb:hover { background: #a1a1aa; }
+::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
 
 /* ─── CARD SYSTEM ────────────────────────────────────────────────────────────── */
-/* Surface card: clean white, zinc border, md shadow */
+/* Flat white surface + crisp 1px #E2E8F0 hairline border (zero shadow at rest) */
 .ent-card {
   position: relative;
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-sm);
+  box-shadow: none;
   border-radius: var(--radius-lg);
 }
 
-/* Interactive card: smooth lift + border intensification on hover */
+/* Interactive card: elevation strictly on hover */
 .ent-card-hover {
   transition: box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1),
               border-color 0.18s cubic-bezier(0.16, 1, 0.3, 1),
@@ -108,30 +111,33 @@
   will-change: transform, box-shadow;
 }
 .ent-card-hover:hover {
-  border-color: #d4d4d8;
-  box-shadow: var(--shadow-md);
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-sm);
   transform: translateY(-1px);
 }
 
-/* ─── MONOSPACE NUMBERS ───────────────────────────────────────────────────────── */
+/* ─── TABULAR NUMERALS & MONOSPACE NUMBERS ───────────────────────────────────── */
 .num-mono {
   font-family: var(--font-mono);
-  font-feature-settings: "tnum", "ss01";
+  font-feature-settings: "tnum", "zero";
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
 /* ─── KPI METRIC DISPLAYS ─────────────────────────────────────────────────────── */
-/* Large metric number — editorial typographic treatment */
 .metric-display {
   font-family: var(--font-sans);
   font-weight: 700;
-  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
   line-height: 1;
   color: var(--color-text-primary);
 }
 
 /* ─── SIDEBAR NAV ACTIVE ITEM ─────────────────────────────────────────────────── */
-/* Accent-left-bar on active nav item instead of full fill */
 .nav-active {
   background-color: var(--color-surface);
   color: var(--color-text-primary);
@@ -150,18 +156,18 @@
 }
 
 /* ─── STAT CHANGE BADGES ──────────────────────────────────────────────────────── */
-.badge-up   { background: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
-.badge-down { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
-.badge-neutral { background: #f4f4f5; color: #3f3f46; border: 1px solid #e4e4e7; }
+.badge-up   { background: #D1FAE5; color: #065F46; border: 1px solid #A7F3D0; }
+.badge-down { background: #FEE2E2; color: #991B1B; border: 1px solid #FCA5A5; }
+.badge-neutral { background: #F1F5F9; color: #334155; border: 1px solid #E2E8F0; }
 
-/* ─── SECTION DIVIDER ─────────────────────────────────────────────────────────── */
+/* ─── SECTION DIVIDER / KPI LABEL ─────────────────────────────────────────────── */
 .section-label {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.1em;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--color-text-tertiary);
+  color: #64748B; /* Slate 500 */
 }
 
 /* ─── TOOLBAR / BUTTON GROUPS ─────────────────────────────────────────────────── */
@@ -173,7 +179,6 @@
   border-radius: var(--radius-md);
   padding: 3px;
   gap: 2px;
-  box-shadow: var(--shadow-xs);
 }
 .btn-group-item {
   border-radius: 6px;
@@ -189,8 +194,7 @@
   color: var(--color-text-primary);
 }
 .btn-group-item.active {
-  background: var(--color-text-primary);
+  background: var(--color-primary);
   color: #fff;
   font-weight: 600;
 }
-
