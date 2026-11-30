@@ -115,7 +115,6 @@ export const InteractiveRevenueChart: React.FC = () => {
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-[#64748B]">
             <span>Monthly tax invoices vs verified receipts (₹ Lakhs)</span>
-            <span className="hidden sm:inline text-slate-300">|</span>
             <div className="flex items-center gap-3.5 text-[11px]">
               <span className="flex items-center gap-1.5 font-medium text-[#0F172A]">
                 <span className="h-2 w-2 rounded-[2px] bg-[#0F172A] shrink-0" />

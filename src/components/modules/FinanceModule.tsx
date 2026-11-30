@@ -132,38 +132,38 @@ export const FinanceModule: React.FC<{
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-600 text-[10px] font-bold uppercase tracking-wider border-b border-slate-200">
                   <tr>
-                    <th className="py-2.5 px-4">Invoice #</th>
-                    <th className="py-2.5 px-3">Client & Company</th>
-                    <th className="py-2.5 px-3">Billing Model</th>
-                    <th className="py-2.5 px-3">Due Date</th>
-                    <th className="py-2.5 px-3">Total (Inc. GST)</th>
-                    <th className="py-2.5 px-3">Balance Due</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 px-4 text-right">Actions</th>
+                    <th className="py-3 px-4 whitespace-nowrap min-w-[120px]">Invoice #</th>
+                    <th className="py-3 px-4 whitespace-nowrap min-w-[170px]">Client & Company</th>
+                    <th className="py-3 px-4 whitespace-nowrap min-w-[110px]">Billing Model</th>
+                    <th className="py-3 px-4 whitespace-nowrap min-w-[105px]">Due Date</th>
+                    <th className="py-3 px-4 whitespace-nowrap min-w-[130px]">Total (Inc. GST)</th>
+                    <th className="py-3 px-4 whitespace-nowrap min-w-[130px]">Balance Due</th>
+                    <th className="py-3 px-4 whitespace-nowrap min-w-[95px]">Status</th>
+                    <th className="py-3 px-4 text-right whitespace-nowrap min-w-[175px]">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
                   {invoices.map((inv) => (
-                    <tr key={inv.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3 px-4 font-mono font-bold text-slate-900">
+                    <tr key={inv.id} className="hover:bg-[#F9FAFB] transition-colors">
+                      <td className="py-3.5 px-4 font-mono font-bold text-slate-900 whitespace-nowrap tabular-nums">
                         {inv.invoiceNumber}
                       </td>
-                      <td className="py-3 px-3">
+                      <td className="py-3.5 px-4">
                         <div className="font-semibold text-slate-900">{inv.clientCompany}</div>
                         <div className="text-[10px] text-slate-500">{inv.clientName}</div>
                       </td>
-                      <td className="py-3 px-3">
-                        <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-700 border border-slate-200">
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span className="inline-block rounded bg-slate-100 px-2.5 py-0.5 text-[10px] font-medium text-slate-700 border border-slate-200 whitespace-nowrap">
                           {inv.billingType}
                         </span>
                       </td>
-                      <td className="py-3 px-3 font-mono text-slate-700">
+                      <td className="py-3.5 px-4 font-mono text-slate-700 whitespace-nowrap tabular-nums">
                         {inv.dueDate}
                       </td>
-                      <td className="py-3 px-3 font-mono font-bold text-slate-900">
+                      <td className="py-3.5 px-4 font-mono font-bold text-slate-900 whitespace-nowrap tabular-nums">
                         ₹{inv.total.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </td>
-                      <td className="py-3 px-3 font-mono font-bold">
+                      <td className="py-3.5 px-4 font-mono font-bold whitespace-nowrap tabular-nums">
                         {inv.balanceDue > 0 ? (
                           <span className="text-rose-600">
                             ₹{inv.balanceDue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -172,9 +172,9 @@ export const FinanceModule: React.FC<{
                           <span className="text-emerald-700">₹0.00 (Settled)</span>
                         )}
                       </td>
-                      <td className="py-3 px-3">
+                      <td className="py-3.5 px-4 whitespace-nowrap">
                         <span
-                          className={`rounded px-2.5 py-0.5 text-[10px] font-bold border ${
+                          className={`inline-block rounded px-2.5 py-0.5 text-[10px] font-bold border whitespace-nowrap ${
                             inv.status === 'Paid'
                               ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                               : inv.status === 'Overdue'
@@ -185,11 +185,11 @@ export const FinanceModule: React.FC<{
                           {inv.status}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
                           <button
                             onClick={() => setPreviewDoc({ type: 'invoice', data: inv })}
-                            className="rounded-lg p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                            className="rounded-lg p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors shrink-0"
                             title="Preview / Print Official PDF"
                           >
                             <Printer className="h-4 w-4" />
@@ -199,19 +199,19 @@ export const FinanceModule: React.FC<{
                             <>
                               <button
                                 onClick={() => sendWhatsAppReminder(inv.id)}
-                                className="flex items-center gap-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-1 text-[10px] font-bold text-emerald-800 transition-colors"
+                                className="flex items-center gap-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1 text-[10px] font-bold text-emerald-800 transition-colors whitespace-nowrap shrink-0"
                                 title="Send WhatsApp payment reminder"
                               >
-                                <MessageSquare className="h-3 w-3" />
+                                <MessageSquare className="h-3 w-3 shrink-0" />
                                 <span>Remind ({inv.whatsappReminderCount})</span>
                               </button>
 
                               <button
                                 onClick={() => onOpenPaymentModal(inv.id)}
-                                className="flex items-center gap-1 rounded-lg bg-slate-900 hover:bg-slate-800 px-2.5 py-1 text-[10px] font-bold text-white transition-colors"
+                                className="flex items-center gap-1 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] px-2.5 py-1 text-[10px] font-bold text-white transition-colors whitespace-nowrap shrink-0"
                                 title="Record payment reference"
                               >
-                                <CreditCard className="h-3 w-3" />
+                                <CreditCard className="h-3 w-3 shrink-0" />
                                 <span>Pay</span>
                               </button>
                             </>

@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useCrm } from '../../context/CrmContext';
 import { Lead, LeadStage } from '../../types';
+import { Avatar } from '../ui/Avatar';
 import { NewQuotationModal } from '../modals/NewQuotationModal';
 
 export const LeadsModule: React.FC<{ onOpenNewLeadModal: () => void }> = ({ onOpenNewLeadModal }) => {
@@ -242,17 +243,18 @@ export const LeadsModule: React.FC<{ onOpenNewLeadModal: () => void }> = ({ onOp
         </div>
       </div>
 
-      {/* 6-Column Kanban Horizontal Flex Board */}
-      <div className="flex gap-4 overflow-x-auto pb-4 pt-1 items-start">
-        {stages.map((stage) => {
-          const stageLeads = filteredLeads.filter((l) => l.stage === stage.key);
-          const stageTotal = stageLeads.reduce((acc, l) => acc + l.dealValue, 0);
+      {/* 6-Column Kanban Horizontal Flex Board with intentional scroll framing */}
+      <div className="relative">
+        <div className="flex gap-3.5 overflow-x-auto pb-4 pt-1 items-start pr-6">
+          {stages.map((stage) => {
+            const stageLeads = filteredLeads.filter((l) => l.stage === stage.key);
+            const stageTotal = stageLeads.reduce((acc, l) => acc + l.dealValue, 0);
 
-          return (
-            <div
-              key={stage.key}
-              className="flex flex-col rounded-xl border border-slate-200 bg-slate-100/70 p-3 w-[260px] shrink-0"
-            >
+            return (
+              <div
+                key={stage.key}
+                className="flex flex-col rounded-xl border border-[#E2E8F0] bg-slate-100/70 p-3 w-[238px] shrink-0"
+              >
               {/* Column Header */}
               <div className="flex items-center justify-between pb-2.5 border-b border-slate-200">
                 <div className="space-y-0.5">
@@ -309,10 +311,10 @@ export const LeadsModule: React.FC<{ onOpenNewLeadModal: () => void }> = ({ onOp
                         </span>
                         
                         <div className="flex items-center gap-1.5">
-                          <img
-                            src={lead.assignedAvatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'}
-                            alt={lead.assignedTo}
-                            className="h-4 w-4 rounded-full object-cover border border-slate-200"
+                          <Avatar
+                            src={lead.assignedAvatar}
+                            name={lead.assignedTo}
+                            className="h-4 w-4 text-[8px]"
                           />
                           <span className="text-slate-700 font-medium truncate max-w-[70px]">{lead.assignedTo.split(' ')[0]}</span>
                         </div>
@@ -361,6 +363,8 @@ export const LeadsModule: React.FC<{ onOpenNewLeadModal: () => void }> = ({ onOp
             </div>
           );
         })}
+        </div>
+        <div className="pointer-events-none absolute top-0 right-0 bottom-4 w-8 bg-gradient-to-l from-[#F8FAFC] to-transparent hidden xl:block" />
       </div>
 
       {/* Slide-Over Drawer for Selected Lead */}

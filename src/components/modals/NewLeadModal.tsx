@@ -13,7 +13,7 @@ export const NewLeadModal: React.FC<{ isOpen: boolean; onClose: () => void }> = 
   const [company, setCompany] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('+91 ');
-  const [dealValue, setDealValue] = useState('350000');
+  const [dealValue, setDealValue] = useState('');
   const [source, setSource] = useState<'Meta Ads' | 'Instagram Direct' | 'Website Form' | 'Referral'>('Meta Ads');
   const [requirements, setRequirements] = useState('');
   const [assignedTo, setAssignedTo] = useState('Ananya Roy');
@@ -63,7 +63,9 @@ export const NewLeadModal: React.FC<{ isOpen: boolean; onClose: () => void }> = 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-600 font-semibold mb-1">Contact Person Name</label>
+              <label className="block text-slate-600 font-semibold mb-1">
+                Contact Person Name <span className="text-rose-500">*</span>
+              </label>
               <input
                 type="text"
                 required
@@ -74,7 +76,9 @@ export const NewLeadModal: React.FC<{ isOpen: boolean; onClose: () => void }> = 
               />
             </div>
             <div>
-              <label className="block text-slate-600 font-semibold mb-1">Company / Organization</label>
+              <label className="block text-slate-600 font-semibold mb-1">
+                Company / Organization <span className="text-rose-500">*</span>
+              </label>
               <input
                 type="text"
                 required
@@ -88,7 +92,9 @@ export const NewLeadModal: React.FC<{ isOpen: boolean; onClose: () => void }> = 
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-600 font-semibold mb-1">Mobile / WhatsApp</label>
+              <label className="block text-slate-600 font-semibold mb-1">
+                Mobile / WhatsApp <span className="text-rose-500">*</span>
+              </label>
               <input
                 type="text"
                 required
@@ -99,7 +105,9 @@ export const NewLeadModal: React.FC<{ isOpen: boolean; onClose: () => void }> = 
               />
             </div>
             <div>
-              <label className="block text-slate-600 font-semibold mb-1">Email Address</label>
+              <label className="block text-slate-600 font-semibold mb-1">
+                Email Address <span className="text-rose-500">*</span>
+              </label>
               <input
                 type="email"
                 required
@@ -113,10 +121,14 @@ export const NewLeadModal: React.FC<{ isOpen: boolean; onClose: () => void }> = 
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-600 font-semibold mb-1">Estimated Deal Value (₹ INR)</label>
+              <label className="block text-slate-600 font-semibold mb-1">
+                Estimated Deal Value (₹ INR) <span className="text-rose-500">*</span>
+              </label>
               <input
                 type="number"
                 required
+                min={1000}
+                placeholder="e.g. 350000"
                 value={dealValue}
                 onChange={(e) => setDealValue(e.target.value)}
                 className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 font-mono focus:outline-none focus:border-slate-400"

@@ -146,7 +146,34 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [currentUser, setCurrentUser] = useState<User>(CURRENT_USER);
   const [currentRole, setCurrentRole] = useState<UserRole>('Super Admin');
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<string>('dashboard');
+  const [activeTab, setActiveTabState] = useState<string>('dashboard');
+
+  const setActiveTab = (tab: string) => {
+    setActiveTabState(tab);
+    if (typeof window !== 'undefined') {
+      try {
+        const url = new URL(window.location.href);
+        if (url.searchParams.get('tab') !== tab) {
+          url.searchParams.set('tab', tab);
+          window.history.pushState({ tab }, '', url.toString());
+        }
+        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+        const mainEl = document.querySelector('main');
+        if (mainEl) mainEl.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      } catch {}
+    }
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncFromUrl = () => {
+      const tab = new URLSearchParams(window.location.search).get('tab');
+      if (tab) setActiveTabState(tab);
+    };
+    syncFromUrl();
+    window.addEventListener('popstate', syncFromUrl);
+    return () => window.removeEventListener('popstate', syncFromUrl);
+  }, []);
   const [leads, setLeads] = useState<Lead[]>(INITIAL_LEADS);
   const [campaigns, setCampaigns] = useState<MetaCampaign[]>(INITIAL_CAMPAIGNS);
   const [webhookLogs, setWebhookLogs] = useState<WebhookLog[]>(INITIAL_WEBHOOK_LOGS);

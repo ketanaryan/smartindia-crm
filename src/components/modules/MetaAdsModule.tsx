@@ -294,31 +294,31 @@ export const MetaAdsModule: React.FC = () => {
             Maps raw Meta Instant Form JSON fields directly to PostgreSQL normalized columns:
           </p>
 
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             {fieldMappings.map((map, idx) => (
               <div
                 key={idx}
-                className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 bg-slate-50/60"
+                className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 p-3 rounded-lg border border-slate-200 bg-slate-50/60"
               >
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-semibold text-slate-800 bg-white px-2 py-1 rounded border border-slate-200">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="font-mono text-xs font-semibold text-slate-800 bg-white px-2.5 py-1 rounded border border-slate-200 whitespace-nowrap">
                     {map.metaField}
                   </span>
-                  <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
-                  <span className="font-mono text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-1 rounded border border-blue-200">
+                  <ArrowRight className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                  <span className="font-mono text-xs font-semibold text-blue-700 bg-blue-50 px-2.5 py-1 rounded border border-blue-200 whitespace-nowrap">
                     leads.{map.crmField}
                   </span>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2.5 shrink-0">
                   <span className="text-[11px] text-slate-500">{map.description}</span>
                   {map.required && (
-                    <span className="text-[9px] font-bold uppercase text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">
+                    <span className="text-[9px] font-bold uppercase text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200 whitespace-nowrap">
                       Required
                     </span>
                   )}
                   <button
                     onClick={() => removeFieldMapping(map.metaField)}
-                    className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors ml-1"
+                    className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
                     title={`Delete mapping rule for ${map.metaField}`}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -359,15 +359,15 @@ export const MetaAdsModule: React.FC = () => {
                 >
                   <div
                     onClick={() => setExpandedLogId(isExpanded ? null : log.id)}
-                    className="p-3 flex items-center justify-between cursor-pointer hover:bg-slate-50 transition-colors"
+                    className="p-3.5 flex items-center justify-between gap-3 cursor-pointer hover:bg-[#F9FAFB] transition-colors"
                   >
-                    <div className="space-y-0.5">
-                      <div className="flex items-center gap-2">
-                        <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[9px] font-bold text-emerald-800 border border-emerald-200">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded bg-emerald-50 px-2 py-0.5 text-[9px] font-bold text-emerald-800 border border-emerald-200 whitespace-nowrap">
                           {log.status}
                         </span>
                         <span className="text-xs font-bold text-slate-900">{log.event}</span>
-                        <span className="text-[10px] font-mono text-slate-400">{log.timestamp}</span>
+                        <span className="text-[10px] font-mono text-slate-400 tabular-nums whitespace-nowrap">{log.timestamp}</span>
                       </div>
                       <p className="text-[11px] text-slate-600">{log.payloadSummary}</p>
                     </div>

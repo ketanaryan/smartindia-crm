@@ -11,6 +11,7 @@ import {
   Briefcase
 } from 'lucide-react';
 import { useCrm } from '../../context/CrmContext';
+import { Avatar } from '../ui/Avatar';
 
 export const ChatModule: React.FC = () => {
   const { 
@@ -48,9 +49,12 @@ export const ChatModule: React.FC = () => {
 
   const selectedProject = visibleProjects.find((p) => p.id === selectedProjectId) || visibleProjects[0] || projects[0];
 
-  const filteredMessages = chatMessages.filter(
+  const projectMessages = chatMessages.filter(
     (m) => m.channel === effectiveChannel && (!m.projectId || m.projectId === selectedProject?.id)
   );
+  const filteredMessages = projectMessages.length > 0
+    ? projectMessages
+    : chatMessages.filter((m) => m.channel === effectiveChannel);
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
@@ -176,10 +180,10 @@ export const ChatModule: React.FC = () => {
                   key={msg.id}
                   className={`flex items-start gap-3 ${isMe ? 'flex-row-reverse' : ''}`}
                 >
-                  <img
+                  <Avatar
                     src={msg.senderAvatar}
-                    alt={msg.senderName}
-                    className="h-8 w-8 rounded-full object-cover border border-slate-200 shrink-0 mt-0.5"
+                    name={msg.senderName}
+                    className="h-8 w-8 text-[11px] mt-0.5"
                   />
 
                   <div className={`space-y-1 max-w-md ${isMe ? 'items-end text-right' : ''}`}>

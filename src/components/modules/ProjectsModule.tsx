@@ -24,6 +24,7 @@ import {
   UserCheck
 } from 'lucide-react';
 import { useCrm } from '../../context/CrmContext';
+import { Avatar } from '../ui/Avatar';
 import { Project, ProjectTask, ProjectHealth } from '../../types';
 import { NewMilestoneModal } from '../modals/NewMilestoneModal';
 
@@ -191,30 +192,30 @@ export const ProjectsModule: React.FC<{
             </div>
 
             {/* Complete Project CTA with automated final billing */}
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
               <a
                 href={`https://wa.me/${selectedProject.clientPhone?.replace(/[^0-9]/g, '') || '919820145829'}?text=${encodeURIComponent(`Hi ${selectedProject.clientName}, providing you with the sprint checkpoint update for ${selectedProject.title}.`)}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 px-3 py-2 text-xs font-bold text-emerald-800 transition-colors shadow-2xs"
+                className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 px-3 py-2 text-xs font-bold text-emerald-800 transition-colors whitespace-nowrap shrink-0"
                 title="Dispatch milestone status to client WhatsApp"
               >
-                <Share2 className="h-4 w-4 text-emerald-600" />
+                <Share2 className="h-4 w-4 text-emerald-600 shrink-0" />
                 <span>WhatsApp Client</span>
               </a>
 
               {selectedProject.status !== 'Completed' ? (
                 <button
                   onClick={() => markProjectCompleted(selectedProject.id)}
-                  className="flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors"
+                  className="flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-bold text-white transition-colors whitespace-nowrap shrink-0"
                   title="Mark project as completed and automatically trigger final tax invoice workflow"
                 >
-                  <CheckCircle2 className="h-4 w-4" />
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
                   <span>Mark Completed & Trigger Billing</span>
                 </button>
               ) : (
-                <span className="flex items-center gap-1.5 text-xs font-bold text-emerald-800 bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-200">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                <span className="flex items-center gap-1.5 text-xs font-bold text-emerald-800 bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-200 whitespace-nowrap shrink-0">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
                   Project Delivered & Closed
                 </span>
               )}
@@ -304,7 +305,7 @@ export const ProjectsModule: React.FC<{
                             : 'Pending';
                         updateMilestoneStatus(selectedProject.id, m.id, nextStatus);
                       }}
-                      className={`text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border transition-opacity hover:opacity-85 cursor-pointer ${
+                      className={`text-[9px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded border transition-opacity hover:opacity-85 cursor-pointer whitespace-nowrap shrink-0 ${
                         m.status === 'Paid'
                           ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                           : m.status === 'Delivered'
@@ -315,7 +316,7 @@ export const ProjectsModule: React.FC<{
                       }`}
                       title="Click to cycle status (Pending -> In Progress -> Delivered -> Paid)"
                     >
-                      {m.status} ↺
+                      {m.status}
                     </button>
                   </div>
 
@@ -397,10 +398,10 @@ export const ProjectsModule: React.FC<{
 
                             <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-[10px] text-slate-500">
                               <div className="flex items-center gap-1.5">
-                                <img
+                                <Avatar
                                   src={task.assignedAvatar}
-                                  alt={task.assignedTo}
-                                  className="h-4 w-4 rounded-full object-cover border border-slate-200"
+                                  name={task.assignedTo}
+                                  className="h-4 w-4 text-[8px]"
                                 />
                                 <span className="truncate max-w-[80px] font-medium text-slate-700">{task.assignedTo.split(' ')[0]}</span>
                               </div>

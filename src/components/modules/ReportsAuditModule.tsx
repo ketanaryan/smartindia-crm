@@ -14,6 +14,7 @@ import {
   Calendar
 } from 'lucide-react';
 import { useCrm } from '../../context/CrmContext';
+import { Avatar } from '../ui/Avatar';
 
 export const ReportsAuditModule: React.FC = () => {
   const { auditLogs, leads, invoices, employees, campaigns, attendance } = useCrm();
@@ -286,10 +287,10 @@ export const ReportsAuditModule: React.FC = () => {
               className="p-3 rounded-lg border border-slate-200 bg-slate-50/60 flex items-center justify-between gap-3 text-xs"
             >
               <div className="flex items-center gap-3">
-                <img
+                <Avatar
                   src={log.userAvatar}
-                  alt={log.user}
-                  className="h-7 w-7 rounded-full object-cover border border-slate-200"
+                  name={log.user}
+                  className="h-7 w-7 text-[10px]"
                 />
                 <div>
                   <div className="flex items-center gap-2">

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useCrm } from '../../context/CrmContext';
 import { NewEmployeeModal } from '../modals/NewEmployeeModal';
+import { Avatar } from '../ui/Avatar';
 
 export const HrModule: React.FC<{ onOpenLeaveModal: () => void }> = ({ onOpenLeaveModal }) => {
   const { 
@@ -65,32 +66,32 @@ export const HrModule: React.FC<{ onOpenLeaveModal: () => void }> = ({ onOpenLea
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             onClick={() => setIsNewEmpModalOpen(true)}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 shadow-xs transition-colors"
+            className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition-colors whitespace-nowrap shrink-0"
           >
-            <UserPlus className="h-4 w-4 text-slate-500" />
+            <UserPlus className="h-4 w-4 text-slate-500 shrink-0" />
             <span>Onboard Staff</span>
           </button>
 
           <button
             onClick={toggleCheckIn}
-            className={`flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold transition-colors shadow-xs ${
+            className={`flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
               todayCheckedIn
                 ? 'bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100'
                 : 'bg-emerald-600 hover:bg-emerald-500 text-white'
             }`}
           >
-            <Clock className="h-4 w-4" />
+            <Clock className="h-4 w-4 shrink-0" />
             <span>{todayCheckedIn ? 'Punch Check-Out' : 'Punch Check-In (Web Kiosk)'}</span>
           </button>
 
           <button
             onClick={onOpenLeaveModal}
-            className="flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors"
+            className="flex items-center gap-1.5 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] px-4 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4 shrink-0" />
             <span>Apply Leave / Permission</span>
           </button>
         </div>
@@ -118,7 +119,9 @@ export const HrModule: React.FC<{ onOpenLeaveModal: () => void }> = ({ onOpenLea
 
         <div className="ent-card p-4">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Pending Leave Approvals</span>
-          <p className="mt-1 num-mono text-2xl font-extrabold text-slate-900">{pendingLeavesCount} Requests</p>
+          <p className="mt-1 num-mono text-2xl font-extrabold text-slate-900">
+            {pendingLeavesCount} {pendingLeavesCount === 1 ? 'Request' : 'Requests'}
+          </p>
           <p className="text-[10px] text-slate-500">Awaiting manager sign-off</p>
         </div>
       </div>
@@ -305,10 +308,10 @@ export const HrModule: React.FC<{ onOpenLeaveModal: () => void }> = ({ onOpenLea
               className="ent-card p-5 space-y-4"
             >
               <div className="flex items-center gap-3">
-                <img
+                <Avatar
                   src={emp.avatar}
-                  alt={emp.name}
-                  className="h-12 w-12 rounded-full object-cover border border-slate-200"
+                  name={emp.name}
+                  className="h-12 w-12 text-sm"
                 />
                 <div>
                   <h4 className="text-sm font-bold text-slate-900">{emp.name}</h4>

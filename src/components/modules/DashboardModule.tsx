@@ -11,6 +11,7 @@ import {
   X
 } from 'lucide-react';
 import { useCrm } from '../../context/CrmContext';
+import { Avatar } from '../ui/Avatar';
 import { SalesLeadDashboard } from './dashboards/SalesLeadDashboard';
 import { ProjectManagerDashboard } from './dashboards/ProjectManagerDashboard';
 import { DeveloperDashboard } from './dashboards/DeveloperDashboard';
@@ -221,7 +222,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = (props) => {
                   <span className="section-label">{alert.label}</span>
                 </div>
                 <p className="text-[13px] font-semibold text-[#0F172A] mt-1 leading-tight tabular-nums">{alert.title}</p>
-                <p className="text-[11.5px] text-[#64748B] mt-0.5 leading-snug truncate" title={alert.description}>
+                <p className="text-[11.5px] text-[#64748B] mt-0.5 leading-snug line-clamp-2">
                   {alert.description}
                 </p>
                 <div className="mt-2">{alert.action}</div>
@@ -382,7 +383,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = (props) => {
               return (
                 <div key={idx} className="p-3 rounded-[8px] border border-zinc-100 bg-zinc-50 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <img src={rep.avatar} alt={rep.name} className="h-8 w-8 rounded-full object-cover ring-1 ring-zinc-200 shrink-0" />
+                    <Avatar src={rep.avatar} name={rep.name} className="h-8 w-8 text-[11px]" />
                     <div className="min-w-0">
                       <p className="text-[12px] font-semibold text-zinc-900 truncate">{rep.name}</p>
                       <p className="text-[10.5px] text-zinc-500">{rep.deals} deals closed</p>

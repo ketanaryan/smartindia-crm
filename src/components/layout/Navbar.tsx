@@ -65,6 +65,9 @@ export const Navbar: React.FC = () => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        setShowNotifications(false);
+        setShowAvatarMenu(false);
+        setShowHealthPopover(false);
         setShowCommandBar(prev => !prev);
       } else if (e.key === 'Escape') {
         setShowCommandBar(false);
@@ -76,6 +79,13 @@ export const Navbar: React.FC = () => {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
+
+  const openCommandBar = () => {
+    setShowNotifications(false);
+    setShowAvatarMenu(false);
+    setShowHealthPopover(false);
+    setShowCommandBar(true);
+  };
 
   useEffect(() => {
     if (showCommandBar) {
@@ -170,7 +180,7 @@ export const Navbar: React.FC = () => {
         {/* 2. Centered Global Command Bar (Cmd + K) */}
         <div className="hidden md:flex flex-1 max-w-md mx-auto">
           <button
-            onClick={() => setShowCommandBar(true)}
+            onClick={openCommandBar}
             className="w-full flex items-center justify-between gap-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-white hover:border-slate-300 px-3 py-1.5 text-[12px] text-[#64748B] transition-colors"
           >
             <span className="flex items-center gap-2 truncate">
@@ -187,7 +197,7 @@ export const Navbar: React.FC = () => {
         <div className="flex items-center gap-2 shrink-0">
           {/* Mobile Search Icon */}
           <button
-            onClick={() => setShowCommandBar(true)}
+            onClick={openCommandBar}
             className="md:hidden flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-slate-500 hover:text-[#0F172A] hover:bg-slate-50 transition-colors"
             title="Search (Cmd+K)"
           >

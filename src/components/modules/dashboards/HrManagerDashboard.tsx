@@ -191,7 +191,9 @@ export const HrManagerDashboard: React.FC<HrManagerDashboardProps> = ({
 
         <div className="ent-card p-4">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Pending Approvals</span>
-          <p className="mt-1 num-mono text-2xl font-extrabold text-slate-900">{pendingLeaves.length} Requests</p>
+          <p className="mt-1 num-mono text-2xl font-extrabold text-slate-900">
+            {pendingLeaves.length} {pendingLeaves.length === 1 ? 'Request' : 'Requests'}
+          </p>
           <p className="text-[10px] text-slate-500">Awaiting HR signoff</p>
         </div>
       </div>

@@ -391,7 +391,7 @@ async function main() {
       progress: 42,
       startDate: '2026-09-20',
       targetDate: '2026-11-30',
-      scopeSummary: 'RBI-compliant audit trial dashboard, data encryption vault, and automated compliance filings',
+      scopeSummary: 'RBI-compliant audit trail dashboard, data encryption vault, and automated compliance filings',
       finalInvoiceGenerated: false,
     },
   });
