@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { jsonSuccess, jsonError } from '@/lib/auth-guard';
+import { jsonSuccess, jsonError, requireAuth, handleAuthError } from '@/lib/auth-guard';
 
 export async function GET() {
   try {
+    await requireAuth();
     const notifications = await prisma.notification.findMany({
       orderBy: { createdAt: 'desc' },
       take: 20
@@ -22,12 +23,13 @@ export async function GET() {
 
     return jsonSuccess(formatted);
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }
 
 export async function PATCH(request: Request) {
   try {
+    await requireAuth();
     const body = await request.json();
     if (body.clearAll) {
       await prisma.notification.updateMany({

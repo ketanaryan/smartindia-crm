@@ -1,14 +1,14 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { jsonSuccess, jsonError, getCurrentUser } from '@/lib/auth-guard';
+import { jsonSuccess, jsonError, requireAuth, handleAuthError } from '@/lib/auth-guard';
 import { Role } from '@prisma/client';
 
 export async function GET(request: Request) {
   try {
+    const user = await requireAuth();
     const { searchParams } = new URL(request.url);
     const projectId = searchParams.get('projectId');
     const channelType = searchParams.get('channel') || 'all'; // 'internal' | 'client' | 'all'
-    const user = await getCurrentUser();
 
     // STRICT RBAC ISOLATION:
     // If the requesting user is a CLIENT, they are NEVER allowed to read internal channels!
@@ -55,15 +55,15 @@ export async function GET(request: Request) {
 
     return jsonSuccess({ channels, messages });
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }
 
 export async function POST(request: Request) {
   try {
+    const user = await requireAuth();
     const body = await request.json();
-    const user = await getCurrentUser();
-    const isClientUser = user?.role === Role.CLIENT;
+    const isClientUser = user.role === Role.CLIENT;
 
     const channelType = body.channel || 'internal'; // 'internal' | 'client'
 

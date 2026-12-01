@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server';
+import { Role } from '@prisma/client';
 import prisma from '@/lib/prisma';
-import { jsonSuccess, jsonError, getCurrentUser } from '@/lib/auth-guard';
+import { jsonSuccess, jsonError, requireAuth, requireRole, handleAuthError } from '@/lib/auth-guard';
 
 export async function GET() {
   try {
+    const user = await requireAuth();
     const clients = await prisma.client.findMany({
+      where: user.role === Role.CLIENT ? { portalUserId: user.id } : undefined,
       include: {
         projects: {
           include: {
@@ -37,14 +40,14 @@ export async function GET() {
 
     return jsonSuccess(formatted);
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }
 
 export async function POST(request: Request) {
   try {
+    const user = await requireRole([Role.ADMIN, Role.SALES, Role.DEVELOPER]);
     const body = await request.json();
-    const user = await getCurrentUser();
 
     // 1. Validation
     if (!body.companyName || !body.clientSpoc || !body.email || !body.gstin) {

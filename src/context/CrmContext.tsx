@@ -201,24 +201,33 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }, 4000);
   };
 
-  // Restore authenticated session from localStorage if present
+  // Restore authenticated session & verify signed HTTP-only cookie with /api/auth/me
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem('smartindia_auth_user');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed && parsed.email && parsed.role) {
-          setCurrentUser(parsed);
-          setCurrentRole(parsed.role as UserRole);
-          setIsAuthenticated(true);
-          if (parsed.role === 'Client') {
-            setActiveTab('client-portal');
+    const verifySession = async () => {
+      try {
+        const res = await fetch('/api/auth/me');
+        if (!res.ok) {
+          localStorage.removeItem('smartindia_auth_user');
+          setIsAuthenticated(false);
+          return;
+        }
+        const saved = localStorage.getItem('smartindia_auth_user');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && parsed.email && parsed.role) {
+            setCurrentUser(parsed);
+            setCurrentRole(parsed.role as UserRole);
+            setIsAuthenticated(true);
+            if (parsed.role === 'Client') {
+              setActiveTab('client-portal');
+            }
           }
         }
+      } catch {
+        // fallback if offline
       }
-    } catch (e) {
-      console.error('Failed to load saved CRM session', e);
-    }
+    };
+    verifySession();
   }, []);
 
   const login = (userData: any) => {
@@ -263,13 +272,14 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       action,
       entity,
       details,
-      ipAddress: '103.21.124.89'
+      ipAddress: 'web-session'
     };
     setAuditLogs((prev) => [newLog, ...prev]);
   };
 
-  // Synchronize initial data from live backend API routes
+  // Synchronize live data from PostgreSQL backend API routes once authenticated
   useEffect(() => {
+    if (!isAuthenticated) return;
     const fetchLiveCrmData = async () => {
       try {
         const [
@@ -313,7 +323,12 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (metaRes.status === 'fulfilled' && metaRes.value?.success && metaRes.value.data?.campaigns?.length) {
           setCampaigns(metaRes.value.data.campaigns);
         }
-        if (chatRes.status === 'fulfilled' && chatRes.value?.success && chatRes.value.data?.length) {
+        if (metaRes.status === 'fulfilled' && metaRes.value?.success && metaRes.value.data?.webhookLogs?.length) {
+          setWebhookLogs(metaRes.value.data.webhookLogs);
+        }
+        if (chatRes.status === 'fulfilled' && chatRes.value?.success && chatRes.value.data?.messages?.length) {
+          setChatMessages(chatRes.value.data.messages);
+        } else if (chatRes.status === 'fulfilled' && chatRes.value?.success && Array.isArray(chatRes.value.data) && chatRes.value.data.length) {
           setChatMessages(chatRes.value.data);
         }
         if (employeesRes.status === 'fulfilled' && employeesRes.value?.success && employeesRes.value.data?.length) {
@@ -343,7 +358,7 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     fetchLiveCrmData();
-  }, []);
+  }, [isAuthenticated]);
 
   // Move Lead Stage
   const moveLeadStage = (leadId: string, newStage: LeadStage) => {

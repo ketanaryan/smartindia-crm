@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
+import { Role } from '@prisma/client';
 import prisma from '@/lib/prisma';
-import { jsonSuccess, jsonError, getCurrentUser } from '@/lib/auth-guard';
+import { jsonSuccess, requireAuth, requireRole, handleAuthError } from '@/lib/auth-guard';
 
 export async function GET() {
   try {
+    await requireAuth();
     const campaigns = await prisma.adCampaign.findMany({
       orderBy: { spend: 'desc' }
     });
@@ -23,23 +25,46 @@ export async function GET() {
 
     const metaAccount = await prisma.metaAccount.findFirst();
 
+    const recentWebhookAudits = await prisma.auditLog.findMany({
+      where: { entity: 'Meta Webhook' },
+      orderBy: { createdAt: 'desc' },
+      take: 15
+    });
+
+    const webhookLogs = recentWebhookAudits.map((a) => ({
+      id: a.id,
+      timestamp: a.createdAt.toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' }),
+      source: 'Meta Graph API v19.0',
+      event: a.action === 'CREATE' ? 'leadgen.capture' : 'campaign.sync',
+      status: '200 OK',
+      payloadSummary: a.details,
+      rawPayload: {
+        id: a.id,
+        actor: a.userName,
+        details: a.details,
+        ip: a.ipAddress,
+        timestamp: a.createdAt.toISOString(),
+      }
+    }));
+
     return jsonSuccess({
       campaigns: formattedCampaigns,
       metaAccount,
+      webhookLogs,
       connectedPages: metaAccount?.connectedPages || [
         'Smart India Technologies',
         'Smart India Cloud & AI'
       ]
     });
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }
 
 export async function POST(request: Request) {
   try {
+    const user = await requireRole([Role.ADMIN, Role.SALES]);
     const body = await request.json();
-    const user = await getCurrentUser();
 
     // Inbound webhook simulation or actual payload
     const leadgenId = body.leadgenId || `meta_lead_${Date.now()}`;
@@ -116,6 +141,6 @@ export async function POST(request: Request) {
 
     return jsonSuccess(newLead, 201);
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }
