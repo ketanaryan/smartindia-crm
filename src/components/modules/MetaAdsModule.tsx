@@ -42,12 +42,32 @@ export const MetaAdsModule: React.FC = () => {
     simulateIncomingLead,
     toggleCampaignStatus,
     removeFieldMapping,
-    setActiveTab
+    setActiveTab,
+    showToast
   } = useCrm();
 
   const [expandedLogId, setExpandedLogId] = useState<string | null>(webhookLogs[0]?.id || null);
   const [isMappingModalOpen, setIsMappingModalOpen] = useState(false);
   const [isCustomWebhookModalOpen, setIsCustomWebhookModalOpen] = useState(false);
+  const [isSyncingMeta, setIsSyncingMeta] = useState(false);
+
+  const handleSyncLiveCampaigns = async () => {
+    setIsSyncingMeta(true);
+    try {
+      const res = await fetch('/api/meta/sync', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        showToast(data.error || 'Configure META_ACCESS_TOKEN & META_AD_ACCOUNT_ID in Coolify to sync.');
+      } else {
+        showToast(`Synced ${data.data?.syncedCount ?? 0} live Meta campaigns. Refreshing view...`);
+        window.location.reload();
+      }
+    } catch {
+      showToast('Unable to reach /api/meta/sync endpoint.');
+    } finally {
+      setIsSyncingMeta(false);
+    }
+  };
 
   const exportWebhookLogsJson = () => {
     const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(webhookLogs, null, 2));
@@ -82,29 +102,38 @@ export const MetaAdsModule: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             onClick={() => setIsCustomWebhookModalOpen(true)}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs"
+            className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
           >
-            <Sliders className="h-3.5 w-3.5 text-slate-500" />
+            <Sliders className="h-3.5 w-3.5 text-slate-500 shrink-0" />
             <span>Custom Ingestor</span>
           </button>
 
           <button
-            onClick={reconnectMetaToken}
-            className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors shadow-xs"
+            onClick={handleSyncLiveCampaigns}
+            disabled={isSyncingMeta}
+            className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 transition-colors whitespace-nowrap"
           >
-            <RefreshCw className="h-3.5 w-3.5 text-slate-500" />
-            <span>Re-auth Token ({metaTokenDays}d left)</span>
+            <RefreshCw className={`h-3.5 w-3.5 text-emerald-700 shrink-0 ${isSyncingMeta ? 'animate-spin' : ''}`} />
+            <span>{isSyncingMeta ? 'Syncing Meta...' : 'Sync Live Campaigns'}</span>
+          </button>
+
+          <button
+            onClick={reconnectMetaToken}
+            className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+          >
+            <RefreshCw className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+            <span>Re-auth ({metaTokenDays}d)</span>
           </button>
 
           <button
             onClick={simulateIncomingLead}
-            className="flex items-center gap-2 rounded-lg bg-slate-900 hover:bg-slate-800 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors"
+            className="flex items-center gap-2 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] px-4 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap"
           >
-            <Zap className="h-3.5 w-3.5 text-amber-400" />
-            <span>Simulate Incoming Webhook</span>
+            <Zap className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+            <span>Simulate Webhook</span>
           </button>
         </div>
       </div>
