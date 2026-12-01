@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
+import { Role } from '@prisma/client';
 import prisma from '@/lib/prisma';
-import { jsonSuccess, jsonError, getCurrentUser } from '@/lib/auth-guard';
+import { jsonSuccess, jsonError, requireRole, handleAuthError } from '@/lib/auth-guard';
 
 export async function GET() {
   try {
+    await requireRole([Role.ADMIN, Role.FINANCE, Role.SALES]);
     const invoices = await prisma.invoice.findMany({
       include: {
         items: true,
@@ -66,14 +68,14 @@ export async function GET() {
 
     return jsonSuccess(formatted);
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }
 
 export async function POST(request: Request) {
   try {
+    const user = await requireRole([Role.ADMIN, Role.FINANCE]);
     const body = await request.json();
-    const user = await getCurrentUser();
 
     const items = body.items || [];
     const subtotal = items.reduce((acc: number, item: any) => acc + (Number(item.quantity) * Number(item.unitPrice)), 0);

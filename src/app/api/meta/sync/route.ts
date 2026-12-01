@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
+import { Role } from '@prisma/client';
 import prisma from '@/lib/prisma';
-import { jsonSuccess, jsonError } from '@/lib/auth-guard';
+import { jsonSuccess, jsonError, requireRole, handleAuthError } from '@/lib/auth-guard';
 
 const META_GRAPH_VERSION = 'v19.0';
 
@@ -10,6 +11,7 @@ const META_GRAPH_VERSION = 'v19.0';
  */
 export async function POST() {
   try {
+    await requireRole([Role.ADMIN, Role.SALES]);
     const accessToken = process.env.META_ACCESS_TOKEN;
     const rawAccountId = process.env.META_AD_ACCOUNT_ID;
 
@@ -103,6 +105,6 @@ export async function POST() {
     return jsonSuccess({ syncedCount: synced.length, campaigns: synced });
   } catch (error: any) {
     console.error('Meta campaign sync error:', error);
-    return jsonError(error.message || 'Meta sync failed', 500);
+    return handleAuthError(error);
   }
 }

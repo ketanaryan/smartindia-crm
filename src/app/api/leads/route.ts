@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
+import { Role } from '@prisma/client';
 import prisma from '@/lib/prisma';
-import { jsonSuccess, jsonError, getCurrentUser } from '@/lib/auth-guard';
+import { jsonSuccess, jsonError, requireRole, handleAuthError } from '@/lib/auth-guard';
 
 export async function GET(request: Request) {
   try {
+    await requireRole([Role.ADMIN, Role.SALES, Role.DEVELOPER]);
     const { searchParams } = new URL(request.url);
     const stage = searchParams.get('stage');
 
@@ -46,14 +48,14 @@ export async function GET(request: Request) {
 
     return jsonSuccess(formatted);
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }
 
 export async function POST(request: Request) {
   try {
+    const user = await requireRole([Role.ADMIN, Role.SALES, Role.DEVELOPER]);
     const body = await request.json();
-    const user = await getCurrentUser();
 
     // Check duplicate leadgenId if provided
     if (body.leadgenId) {

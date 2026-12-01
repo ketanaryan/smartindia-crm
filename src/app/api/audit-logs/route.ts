@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { jsonSuccess, jsonError } from '@/lib/auth-guard';
+import { Role } from '@prisma/client';
+import { jsonSuccess, requireRole, handleAuthError } from '@/lib/auth-guard';
 
 export async function GET() {
   try {
+    await requireRole([Role.ADMIN, Role.FINANCE, Role.HR]);
     const logs = await prisma.auditLog.findMany({
       orderBy: { createdAt: 'desc' },
       take: 50
@@ -22,6 +24,6 @@ export async function GET() {
 
     return jsonSuccess(formatted);
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }

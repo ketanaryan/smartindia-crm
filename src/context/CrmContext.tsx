@@ -250,6 +250,7 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       localStorage.removeItem('smartindia_auth_user');
     } catch (e) {}
+    fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
     showToast('Logged out of CRM workspace');
   };
 

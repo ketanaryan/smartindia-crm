@@ -1,6 +1,8 @@
 import { auth } from '@/auth';
 import { Role } from '@prisma/client';
 import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
+import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/session';
 
 export interface AuthenticatedUser {
   id: string;
@@ -13,10 +15,24 @@ export interface AuthenticatedUser {
 
 export async function getCurrentUser(): Promise<AuthenticatedUser | null> {
   try {
+    const cookieStore = await cookies();
+    const rawCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+    const verified = verifySessionToken(rawCookie);
+    if (verified) {
+      return {
+        id: verified.id,
+        email: verified.email,
+        name: verified.name,
+        role: verified.role,
+        department: verified.department,
+        designation: verified.designation,
+      };
+    }
+
     const session = await auth();
     if (!session || !session.user) return null;
     return session.user as unknown as AuthenticatedUser;
-  } catch (err) {
+  } catch {
     return null;
   }
 }
@@ -37,6 +53,17 @@ export async function requireRole(allowedRoles: Role[]): Promise<AuthenticatedUs
   return user;
 }
 
+export function handleAuthError(error: any) {
+  const msg = String(error?.message || 'Internal Server Error');
+  if (msg === 'UNAUTHORIZED') {
+    return jsonError('Authentication required. Please sign in.', 401);
+  }
+  if (msg.startsWith('FORBIDDEN')) {
+    return jsonError('You do not have permission to perform this action.', 403);
+  }
+  return jsonError(msg, 500);
+}
+
 /**
  * Ensures CLIENT users can only access their own linked Client profile / project data.
  */
@@ -45,7 +72,6 @@ export async function assertClientAccess(targetClientId: string): Promise<Authen
   if (user.role === Role.ADMIN) return user;
   
   if (user.role === Role.CLIENT) {
-    // Import prisma dynamically or directly
     const prisma = (await import('@/lib/prisma')).default;
     const client = await prisma.client.findFirst({
       where: {

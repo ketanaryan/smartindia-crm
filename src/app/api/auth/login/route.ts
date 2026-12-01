@@ -2,11 +2,12 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
 import { Role } from '@prisma/client';
+import { SESSION_COOKIE_NAME, signSessionToken } from '@/lib/session';
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { email, password } = body;
+    const { email, password, rememberMe } = body;
 
     if (!email || !password) {
       return NextResponse.json(
@@ -49,6 +50,11 @@ export async function POST(request: Request) {
         : 'Developer';
     }
 
+    const clientIp =
+      request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+      request.headers.get('x-real-ip') ||
+      'unknown';
+
     // Immutable Audit Log entry for secure login
     await prisma.auditLog.create({
       data: {
@@ -57,11 +63,24 @@ export async function POST(request: Request) {
         action: 'UPDATE',
         entity: 'User',
         details: `Successful authenticated login for ${user.name} (${displayRole})`,
-        ipAddress: '103.21.124.89'
+        ipAddress: clientIp
       }
     });
 
-    return NextResponse.json({
+    const ttlSeconds = rememberMe ? 60 * 60 * 24 * 30 : 60 * 60 * 24;
+    const token = signSessionToken(
+      {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        department: user.department || undefined,
+        designation: user.designation || undefined,
+      },
+      ttlSeconds
+    );
+
+    const response = NextResponse.json({
       success: true,
       user: {
         id: user.id,
@@ -70,10 +89,20 @@ export async function POST(request: Request) {
         role: displayRole,
         department: user.department || 'General',
         designation: user.designation || displayRole,
-        avatar: user.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
+        avatar: user.avatar || '',
         clientId: user.clientAccount?.id || undefined
       }
     });
+
+    response.cookies.set(SESSION_COOKIE_NAME, token, {
+      httpOnly: true,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: ttlSeconds,
+      secure: process.env.NODE_ENV === 'production',
+    });
+
+    return response;
   } catch (err: any) {
     console.error('Login error:', err);
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
