@@ -76,3 +76,29 @@ export function emailTaskAssigned(taskIds: string[]) {
     }
   });
 }
+
+/** Sends newly provisioned or reset CRM login credentials to the user. */
+export function emailUserCredentials(options: {
+  name: string;
+  email: string;
+  password: string;
+  role: string;
+  isReset?: boolean;
+}) {
+  queue(async () => {
+    const loginUrl = appUrl() || 'https://crm1.smartindia.store';
+    const subject = options.isReset
+      ? `Your ${companyName()} CRM password has been reset`
+      : `Welcome to ${companyName()} CRM — Your Login Credentials`;
+    const intro = options.isReset
+      ? `Your ${companyName()} CRM password was reset by an administrator.`
+      : `An administrator has created your ${companyName()} CRM account (${options.role}).`;
+
+    await send({
+      to: options.email,
+      subject,
+      text: `Hello ${options.name},\n\n${intro}\n\nLogin URL: ${loginUrl}\nEmail: ${options.email}\nPassword: ${options.password}\n\nPlease sign in and keep these credentials confidential.\n\n${companyName()}`,
+      idempotencyKey: `user-creds/${options.email}/${Date.now()}`,
+    });
+  });
+}

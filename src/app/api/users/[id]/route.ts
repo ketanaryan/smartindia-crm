@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import { Role } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { jsonSuccess, jsonError, requireRole, handleAuthError } from '@/lib/auth-guard';
+import { emailUserCredentials, isEmailConfigured } from '@/lib/email';
 
 export async function PATCH(
   request: Request,
@@ -58,7 +59,18 @@ export async function PATCH(
       },
     });
 
-    return jsonSuccess(updated);
+    const emailSent = Boolean(body.newPassword) && isEmailConfigured();
+    if (body.newPassword) {
+      emailUserCredentials({
+        name: updated.name,
+        email: updated.email,
+        password: String(body.newPassword),
+        role: String(updated.role),
+        isReset: true,
+      });
+    }
+
+    return jsonSuccess({ ...updated, emailSent });
   } catch (err: any) {
     return handleAuthError(err);
   }

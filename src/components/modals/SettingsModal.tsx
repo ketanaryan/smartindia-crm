@@ -102,7 +102,11 @@ export const SettingsModal: React.FC<{ isOpen: boolean; onClose: () => void }> =
         setNewName('');
         setNewEmail('');
         setNewPassword(generateStrongPassword());
-        showToast(`Account created for ${data.data.email}`);
+        showToast(
+          data.data.emailSent
+            ? `Account created & credentials emailed to ${data.data.email}`
+            : `Account created for ${data.data.email} (copy credentials below)`
+        );
         loadUsers();
       }
     } catch {
@@ -128,7 +132,11 @@ export const SettingsModal: React.FC<{ isOpen: boolean; onClose: () => void }> =
           password: tempPw,
           role: user.role,
         });
-        showToast(`Password reset for ${user.email}`);
+        showToast(
+          data.data.emailSent
+            ? `Password reset & emailed to ${user.email}`
+            : `Password reset for ${user.email} (copy credentials below)`
+        );
       } else {
         showToast(data.error || 'Failed to reset password');
       }

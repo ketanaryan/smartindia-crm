@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { Role } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { jsonSuccess, jsonError, requireRole, handleAuthError } from '@/lib/auth-guard';
+import { emailUserCredentials, isEmailConfigured } from '@/lib/email';
 
 function mapDisplayRoleToPrismaRole(roleInput: string): { role: Role; defaultDesignation: string } {
   switch (roleInput) {
@@ -107,7 +108,15 @@ export async function POST(request: Request) {
       },
     });
 
-    return jsonSuccess(created, 201);
+    emailUserCredentials({
+      name,
+      email,
+      password,
+      role: String(body.role || role),
+      isReset: false,
+    });
+
+    return jsonSuccess({ ...created, emailSent: isEmailConfigured() }, 201);
   } catch (err: any) {
     return handleAuthError(err);
   }
