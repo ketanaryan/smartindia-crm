@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { displayRoleFor } from '@/lib/roles';
 import { jsonSuccess, jsonError, requireAuth, handleAuthError, assertProjectAccess } from '@/lib/auth-guard';
+import { emitRealtimeEvent } from '@/lib/realtime';
 import { Role } from '@prisma/client';
 
 export async function GET(request: Request) {
@@ -113,9 +114,9 @@ export async function POST(request: Request) {
       }
     });
 
-    return jsonSuccess({
+    const formattedMessage = {
       id: message.id,
-      channel: isClientVisible ? 'client' : 'internal',
+      channel: (isClientVisible ? 'client' : 'internal') as 'client' | 'internal',
       projectId: channel.projectId || undefined,
       senderName: message.senderName,
       senderAvatar: message.senderAvatar,
@@ -130,7 +131,16 @@ export async function POST(request: Request) {
             url: message.attachmentUrl || '#'
           }
         : undefined
-    }, 201);
+    };
+
+    emitRealtimeEvent({
+      type: 'chat.message',
+      isClientVisible,
+      projectId: channel.projectId || undefined,
+      message: formattedMessage,
+    });
+
+    return jsonSuccess(formattedMessage, 201);
   } catch (error: any) {
     return handleAuthError(error);
   }

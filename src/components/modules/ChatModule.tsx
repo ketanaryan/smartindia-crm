@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { 
   MessageSquare, 
   Lock, 
@@ -7,7 +7,10 @@ import {
   ShieldCheck, 
   FileText, 
   CheckCheck,
-  Briefcase
+  Briefcase,
+  Paperclip,
+  X,
+  Download
 } from 'lucide-react';
 import { useCrm } from '../../context/CrmContext';
 import { Avatar } from '../ui/Avatar';
@@ -20,11 +23,20 @@ export const ChatModule: React.FC = () => {
     selectedProjectId, 
     setSelectedProjectId, 
     currentUser, 
-    currentRole 
+    currentRole,
+    showToast
   } = useCrm();
 
   const [activeChannel, setActiveChannel] = useState<'internal' | 'client'>('internal');
   const [inputText, setInputText] = useState('');
+  const [pendingAttachment, setPendingAttachment] = useState<{
+    name: string;
+    size: string;
+    type: 'pdf' | 'image' | 'code';
+    url: string;
+  } | null>(null);
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const isClient = currentRole === 'Client';
   const effectiveChannel: 'internal' | 'client' = isClient ? 'client' : activeChannel;
 
@@ -34,12 +46,41 @@ export const ChatModule: React.FC = () => {
     (m) => m.channel === effectiveChannel && m.projectId === selectedProject?.id
   );
 
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingFile(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch('/api/storage/upload', { method: 'POST', body: formData });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        showToast(data.error || 'File upload failed');
+      } else {
+        setPendingAttachment({
+          name: data.data.name,
+          size: data.data.size,
+          type: data.data.type,
+          url: data.data.url,
+        });
+        showToast(`Attached ${data.data.name}`);
+      }
+    } catch {
+      showToast('File upload failed');
+    } finally {
+      setUploadingFile(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inputText.trim()) return;
+    if (!inputText.trim() && !pendingAttachment) return;
     if (!selectedProject) return;
-    sendMessage(effectiveChannel, inputText.trim(), selectedProject.id);
+    sendMessage(effectiveChannel, inputText.trim() || `Shared file: ${pendingAttachment?.name}`, selectedProject.id, pendingAttachment || undefined);
     setInputText('');
+    setPendingAttachment(null);
   };
 
   return (
@@ -180,17 +221,23 @@ export const ChatModule: React.FC = () => {
                       <p>{msg.content}</p>
 
                       {msg.attachment && (
-                        <div className={`mt-2.5 flex items-center gap-2 rounded-lg p-2 border text-left ${
-                          isMe ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200'
-                        }`}>
-                          <FileText className={`h-4 w-4 ${isMe ? 'text-slate-300' : 'text-slate-600'}`} />
+                        <a
+                          href={msg.attachment.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`mt-2.5 flex items-center gap-2 rounded-lg p-2 border text-left transition-colors ${
+                            isMe ? 'bg-slate-800 border-slate-700 hover:bg-slate-700' : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+                          }`}
+                        >
+                          <FileText className={`h-4 w-4 shrink-0 ${isMe ? 'text-slate-300' : 'text-slate-600'}`} />
                           <div className="flex-1 min-w-0">
                             <p className="font-semibold truncate text-[11px]">{msg.attachment.name}</p>
                             <p className={`text-[9px] ${isMe ? 'text-slate-400' : 'text-slate-500'}`}>
                               {msg.attachment.size}
                             </p>
                           </div>
-                        </div>
+                          <Download className={`h-3.5 w-3.5 shrink-0 ${isMe ? 'text-slate-300' : 'text-slate-500'}`} />
+                        </a>
                       )}
                     </div>
                   </div>
@@ -201,8 +248,37 @@ export const ChatModule: React.FC = () => {
 
         </div>
 
+        {/* Pending Attachment Pill */}
+        {pendingAttachment && (
+          <div className="px-4 py-2 border-t border-slate-100 bg-slate-50 flex items-center justify-between text-xs">
+            <span className="flex items-center gap-2 text-slate-700 font-medium truncate">
+              <FileText className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+              <span className="truncate">{pendingAttachment.name}</span>
+              <span className="text-[10px] text-slate-400">({pendingAttachment.size})</span>
+            </span>
+            <button type="button" onClick={() => setPendingAttachment(null)} className="text-slate-400 hover:text-slate-700 p-1">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
         {/* Message Input Box */}
         <form onSubmit={handleSend} className="relative p-3 sm:p-4 border-t border-slate-200 bg-white flex items-center gap-2.5">
+          <input
+            ref={fileInputRef}
+            type="file"
+            onChange={handleFileUpload}
+            className="hidden"
+          />
+          <button
+            type="button"
+            disabled={uploadingFile}
+            onClick={() => fileInputRef.current?.click()}
+            title="Attach file (max 10MB)"
+            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-500 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-50 transition-colors shrink-0"
+          >
+            <Paperclip className="h-4 w-4" />
+          </button>
           
           <input
             type="text"
@@ -220,7 +296,7 @@ export const ChatModule: React.FC = () => {
 
           <button
             type="submit"
-            disabled={!inputText.trim()}
+            disabled={(!inputText.trim() && !pendingAttachment) || uploadingFile}
             className="flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors"
           >
             <span>Send</span>

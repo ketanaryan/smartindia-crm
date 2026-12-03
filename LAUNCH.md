@@ -25,7 +25,7 @@ Rules that apply:
 | --- | --- |
 | `DATABASE_URL` | Your PostgreSQL connection string |
 | `NEXTAUTH_SECRET` | New random value, 32+ characters (`openssl rand -base64 48`) |
-| `NEXTAUTH_URL` | `https://your-crm-domain` |
+| `NEXTAUTH_URL` | `https://your-crm-domain` | 
 | `ANTHROPIC_API_KEY` | From console.anthropic.com, with billing enabled |
 | `COMPANY_NAME` and other `COMPANY_*` | Used by the assistant and on invoices |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` | Only used if the database has no users |

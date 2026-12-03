@@ -4,6 +4,7 @@ import { AiUnavailableError, isAiConfigured } from '@/lib/ai';
 import { answerVisitor, ChatTurn, AssistantAnswer } from '@/lib/assistant';
 import { cleanDetails, leastLoadedSalesRep } from '@/lib/inquiries';
 import { rateLimit } from '@/lib/rate-limit';
+import { emitRealtimeEvent } from '@/lib/realtime';
 
 export const graphBase = () =>
   `${process.env.META_GRAPH_URL || 'https://graph.facebook.com'}/${process.env.META_GRAPH_VERSION || 'v27.0'}`;
@@ -80,6 +81,7 @@ async function deliver(lead: Lead, message: Record<string, unknown>, record: { b
     throw new WhatsAppError(`WhatsApp rejected the message: ${failure}`);
   }
   if (!lead.waId) await prisma.lead.update({ where: { id: lead.id }, data: { waId: recipient } });
+  emitRealtimeEvent({ type: 'whatsapp.message', leadId: lead.id, direction: 'OUT' });
   return saved;
 }
 
@@ -199,6 +201,7 @@ export async function recordIncoming(message: any, contacts: any[] = []) {
   let saved;
   try {
     saved = await prisma.whatsAppMessage.create({ data: { leadId: lead.id, direction: 'IN', body, waMessageId } });
+    emitRealtimeEvent({ type: 'whatsapp.message', leadId: lead.id, direction: 'IN' });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return null;
     throw error;

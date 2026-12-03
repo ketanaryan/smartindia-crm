@@ -102,3 +102,15 @@ export function emailUserCredentials(options: {
     });
   });
 }
+
+/** Sends a time-limited self-serve password reset link. */
+export function emailPasswordReset(options: { name: string; email: string; resetUrl: string }) {
+  queue(async () => {
+    await send({
+      to: options.email,
+      subject: `Reset your ${companyName()} CRM password`,
+      text: `Hello ${options.name},\n\nWe received a request to reset your ${companyName()} CRM password. Open the link below within 15 minutes to set a new password:\n\n${options.resetUrl}\n\nIf you did not request this, you can safely ignore this email.\n\n${companyName()}`,
+      idempotencyKey: `pwd-reset/${options.email}/${Math.floor(Date.now() / 60_000)}`,
+    });
+  });
+}

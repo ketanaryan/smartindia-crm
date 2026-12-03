@@ -282,6 +282,13 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   useEffect(() => {
+    if (
+      typeof window !== 'undefined' &&
+      (window.location.pathname.startsWith('/chat') || window.location.pathname.startsWith('/reset-password'))
+    ) {
+      setIsCheckingSession(false);
+      return;
+    }
     fetch('/api/auth/me')
       .then((r) => r.json())
       .then((res) => {
@@ -291,14 +298,30 @@ export const CrmProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .finally(() => setIsCheckingSession(false));
   }, [startSession]);
 
-  // Keep data fresh so new website and Meta leads appear without a reload.
+  // Keep data fresh via SSE real-time push + background poll.
   useEffect(() => {
     if (!isAuthenticated) return;
     refresh();
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') refresh();
     }, REFRESH_INTERVAL_MS);
-    return () => clearInterval(timer);
+
+    const es = new EventSource('/api/events/stream');
+    es.addEventListener('chat.message', (e) => {
+      try {
+        const evt = JSON.parse((e as MessageEvent).data);
+        if (evt?.message?.id) {
+          setChatMessages((prev) =>
+            prev.some((m) => m.id === evt.message.id) ? prev : [...prev, evt.message]
+          );
+        }
+      } catch {}
+    });
+
+    return () => {
+      clearInterval(timer);
+      es.close();
+    };
   }, [isAuthenticated, refresh]);
 
   const login = (userData: any) => {

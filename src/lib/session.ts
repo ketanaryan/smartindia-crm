@@ -73,3 +73,57 @@ export function verifySessionToken(token: string | undefined | null): SessionPay
     return null;
   }
 }
+
+export interface PasswordResetPayload {
+  uid: string;
+  email: string;
+  hp: string; // first 12 chars of current password hash so token becomes invalid once used
+  exp: number;
+}
+
+export function signPasswordResetToken(
+  userId: string,
+  email: string,
+  passwordHash: string,
+  ttlSeconds = 60 * 15
+): string {
+  const payload: PasswordResetPayload = {
+    uid: userId,
+    email,
+    hp: passwordHash.slice(0, 12),
+    exp: Math.floor(Date.now() / 1000) + ttlSeconds,
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', getSecret())
+    .update(`pwdreset:${encoded}`)
+    .digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+export function verifyPasswordResetToken(token: string | undefined | null): PasswordResetPayload | null {
+  if (!token || !token.includes('.')) return null;
+  try {
+    const [encoded, sig] = token.split('.');
+    if (!encoded || !sig) return null;
+
+    const expectedSig = crypto
+      .createHmac('sha256', getSecret())
+      .update(`pwdreset:${encoded}`)
+      .digest('base64url');
+
+    const sigBuf = Buffer.from(sig, 'utf8');
+    const expBuf = Buffer.from(expectedSig, 'utf8');
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+      return null;
+    }
+
+    const decoded = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as PasswordResetPayload;
+    if (!decoded.exp || decoded.exp < Math.floor(Date.now() / 1000)) {
+      return null;
+    }
+    return decoded;
+  } catch {
+    return null;
+  }
+}

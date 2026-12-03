@@ -15,6 +15,29 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [forgotNotice, setForgotNotice] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotBusy, setForgotBusy] = useState(false);
+  const [forgotResult, setForgotResult] = useState<string | null>(null);
+
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!forgotEmail.trim()) return;
+    setForgotBusy(true);
+    setForgotResult(null);
+    try {
+      const res = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: forgotEmail.trim() }),
+      });
+      const data = await res.json();
+      setForgotResult(data.message || data.error || 'Request processed.');
+    } catch {
+      setForgotResult('Unable to reach server. Please try again.');
+    } finally {
+      setForgotBusy(false);
+    }
+  };
 
   const handleLogin = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -96,15 +119,34 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
             </div>
           )}
 
-          {/* Forgot Password Inline Notice */}
+          {/* Self-Serve Forgot Password Panel */}
           {forgotNotice && (
-            <div className="rounded-lg bg-slate-50 border border-[#E2E8F0] p-3 text-xs text-[#475569] flex items-start gap-2">
-              <Info className="h-4 w-4 text-[#0F172A] shrink-0 mt-0.5" />
-              <span>
-                Password resets are managed by your workspace administrator. Contact
-                your HR or Super Admin to issue a temporary reset.
-              </span>
-            </div>
+            <form onSubmit={handleForgotSubmit} className="rounded-lg bg-slate-50 border border-[#E2E8F0] p-3.5 text-xs space-y-2.5">
+              <div className="flex items-start gap-2 text-[#475569]">
+                <Info className="h-4 w-4 text-[#0F172A] shrink-0 mt-0.5" />
+                <span>Enter your work email and we&apos;ll send a 15-minute password reset link.</span>
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="email"
+                  required
+                  value={forgotEmail || email}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  placeholder="name@company.com"
+                  className="flex-1 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs text-[#0F172A] focus:outline-none focus:border-[#0F172A]"
+                />
+                <button
+                  type="submit"
+                  disabled={forgotBusy}
+                  className="rounded-lg bg-[#0F172A] hover:bg-[#1E293B] disabled:opacity-50 px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap"
+                >
+                  {forgotBusy ? 'Sending...' : 'Send Link'}
+                </button>
+              </div>
+              {forgotResult && (
+                <p className="text-[11px] font-medium text-emerald-700">{forgotResult}</p>
+              )}
+            </form>
           )}
 
           {/* Form */}

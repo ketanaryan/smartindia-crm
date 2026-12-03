@@ -71,8 +71,15 @@ export const WhatsAppModule: React.FC = () => {
     setThread(null);
     setText('');
     load();
-    const timer = setInterval(() => document.visibilityState === 'visible' && load(), 6000);
-    return () => clearInterval(timer);
+    const timer = setInterval(() => document.visibilityState === 'visible' && load(), 15000);
+    const es = new EventSource('/api/events/stream');
+    es.addEventListener('whatsapp.message', () => {
+      load();
+    });
+    return () => {
+      clearInterval(timer);
+      es.close();
+    };
   }, [leadId, load]);
 
   useEffect(() => {
