@@ -1,46 +1,42 @@
-import { NextResponse } from 'next/server';
+import { Role } from '@prisma/client';
 import prisma from '@/lib/prisma';
-import { jsonSuccess, jsonError, getCurrentUser } from '@/lib/auth-guard';
+import { jsonSuccess, jsonError, requireRole, handleAuthError } from '@/lib/auth-guard';
+import { clientIp } from '@/lib/rate-limit';
 
-export async function POST(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+/**
+ * Prepares a WhatsApp payment reminder as a click-to-chat link. The staff member
+ * presses send in WhatsApp; nothing is dispatched automatically.
+ */
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const user = await requireRole([Role.ADMIN, Role.FINANCE]);
     const { id } = await params;
-    const user = await getCurrentUser();
 
     const invoice = await prisma.invoice.findUnique({
-      where: { id }
+      where: { id },
+      include: { client: true, project: true },
     });
-
     if (!invoice) return jsonError('Invoice not found', 404);
 
-    const updated = await prisma.invoice.update({
-      where: { id },
-      data: {
-        whatsappReminderCount: { increment: 1 }
-      }
-    });
+    let phone = (invoice.client?.phone || invoice.project?.clientPhone || '').replace(/\D/g, '');
+    if (phone.length === 10) phone = `91${phone}`;
+    if (phone.length < 11) return jsonError('This client has no valid phone number on record.', 400);
 
+    const message = `Hello ${invoice.clientName}, a reminder that invoice ${invoice.invoiceNumber} has an outstanding balance of Rs. ${invoice.balanceDue.toLocaleString('en-IN')}, due ${invoice.dueDate}. Thank you.`;
+
+    await prisma.invoice.update({ where: { id }, data: { whatsappReminderCount: { increment: 1 } } });
     await prisma.auditLog.create({
       data: {
-        userName: user?.name || 'Finance Officer',
+        userName: user.name,
         action: 'UPDATE',
         entity: 'Invoice',
-        details: `Dispatched WhatsApp Payment Reminder (Alert #${updated.whatsappReminderCount}) to ${invoice.clientCompany} (${invoice.clientName}) for overdue balance ₹${invoice.balanceDue.toLocaleString('en-IN')}`,
-        ipAddress: '127.0.0.1'
-      }
+        details: `Prepared WhatsApp payment reminder for ${invoice.invoiceNumber} (${invoice.clientCompany})`,
+        ipAddress: clientIp(request),
+      },
     });
 
-    return jsonSuccess({
-      success: true,
-      whatsappReminderCount: updated.whatsappReminderCount,
-      recipient: invoice.clientName,
-      company: invoice.clientCompany,
-      balanceDue: invoice.balanceDue
-    });
-  } catch (error: any) {
-    return jsonError(error.message, 500);
+    return jsonSuccess({ whatsappUrl: `https://wa.me/${phone}?text=${encodeURIComponent(message)}` });
+  } catch (error) {
+    return handleAuthError(error);
   }
 }

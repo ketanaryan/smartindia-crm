@@ -6,10 +6,10 @@ export const NewTaskModal: React.FC<{ isOpen: boolean; onClose: () => void }> = 
   isOpen,
   onClose
 }) => {
-  const { projects, selectedProjectId, addTask } = useCrm();
+  const { selectedProjectId, addTask, developers } = useCrm();
 
   const [title, setTitle] = useState('');
-  const [assignedTo, setAssignedTo] = useState('Amitav Ghosh');
+  const [assignedToId, setAssignedToId] = useState('');
   const [priority, setPriority] = useState<'Urgent' | 'High' | 'Medium' | 'Low'>('High');
   const [estimatedHours, setEstimatedHours] = useState('16');
   const [deadline, setDeadline] = useState(new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]);
@@ -22,20 +22,17 @@ export const NewTaskModal: React.FC<{ isOpen: boolean; onClose: () => void }> = 
 
     addTask(selectedProjectId, {
       title,
-      assignedTo,
-      assignedAvatar:
-        assignedTo === 'Amitav Ghosh'
-          ? 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80'
-          : assignedTo === 'Nidhi Bansal'
-          ? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'
-          : 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=150&auto=format&fit=crop&q=80',
+      assignedTo: developers.find((d) => d.id === assignedToId)?.name || 'Unassigned',
+      assignedToId: assignedToId || undefined,
+      assignedAvatar: '',
       priority,
-      status: 'In Progress',
+      status: 'Pending',
       deadline,
       estimatedHours: Number(estimatedHours) || 8,
       actualHours: 0
     });
 
+    setTitle('');
     onClose();
   };
 
@@ -73,13 +70,16 @@ export const NewTaskModal: React.FC<{ isOpen: boolean; onClose: () => void }> = 
             <div>
               <label className="block text-slate-600 font-semibold mb-1">Assigned Developer</label>
               <select
-                value={assignedTo}
-                onChange={(e) => setAssignedTo(e.target.value)}
+                value={assignedToId}
+                onChange={(e) => setAssignedToId(e.target.value)}
                 className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:border-slate-400"
               >
-                <option value="Amitav Ghosh">Amitav Ghosh (Backend)</option>
-                <option value="Nidhi Bansal">Nidhi Bansal (UI/UX)</option>
-                <option value="Sameer Sheikh">Sameer Sheikh (Full Stack)</option>
+                <option value="">Unassigned</option>
+                {developers.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name} ({d.openHours}h open)
+                  </option>
+                ))}
               </select>
             </div>
             <div>

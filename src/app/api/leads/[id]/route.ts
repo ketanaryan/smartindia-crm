@@ -1,12 +1,15 @@
+import { Role } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { jsonSuccess, jsonError, getCurrentUser } from '@/lib/auth-guard';
+import { findStaff } from '@/lib/staff';
+import { jsonSuccess, jsonError, requireRole, handleAuthError } from '@/lib/auth-guard';
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    await requireRole([Role.ADMIN, Role.SALES, Role.DEVELOPER]);
     const { id } = await params;
     const lead = await prisma.lead.findUnique({
       where: { id },
@@ -20,7 +23,7 @@ export async function GET(
     if (!lead) return jsonError('Lead not found', 404);
     return jsonSuccess(lead);
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }
 
@@ -29,9 +32,9 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireRole([Role.ADMIN, Role.SALES, Role.DEVELOPER]);
     const { id } = await params;
     const body = await request.json();
-    const user = await getCurrentUser();
 
     // 1. Adding a Call Note
     if (body.callNote) {
@@ -49,9 +52,17 @@ export async function PATCH(
     // 2. Updating Lead Fields (Stage, Assignment, Follow-up, Deal Value)
     const updateData: any = {};
     if (body.stage) updateData.stage = body.stage;
-    if (body.assignedToName) updateData.assignedToName = body.assignedToName;
-    if (body.assignedToId) updateData.assignedToId = body.assignedToId;
-    if (body.assignedAvatar) updateData.assignedAvatar = body.assignedAvatar;
+    const assigneeName = body.assignedToName || body.assignedTo;
+    if (body.assignedToId || assigneeName) {
+      const assignee = await findStaff(body.assignedToId, assigneeName);
+      if (!assignee && assigneeName !== 'Unassigned') return jsonError('That staff member was not found.', 400);
+      updateData.assignedToId = assignee?.id ?? null;
+      updateData.assignedToName = assignee?.name ?? 'Unassigned';
+      updateData.assignedAvatar = assignee?.avatar ?? null;
+    }
+    for (const key of ['name', 'company', 'email', 'phone', 'source', 'campaignName'] as const) {
+      if (typeof body[key] === 'string' && body[key].trim()) updateData[key] = body[key].trim();
+    }
     if (body.dealValue !== undefined) updateData.dealValue = Number(body.dealValue);
     if (body.requirements) updateData.requirements = body.requirements;
     if (body.nextFollowUp) updateData.nextFollowUp = new Date(body.nextFollowUp);
@@ -112,8 +123,7 @@ export async function PATCH(
 
     return jsonSuccess(updatedLead);
   } catch (error: any) {
-    console.error('Error updating lead:', error);
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }
 
@@ -122,10 +132,11 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    await requireRole([Role.ADMIN, Role.SALES]);
     const { id } = await params;
     await prisma.lead.delete({ where: { id } });
     return jsonSuccess({ deleted: true });
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }

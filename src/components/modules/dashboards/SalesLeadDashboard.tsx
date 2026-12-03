@@ -27,7 +27,7 @@ export const SalesLeadDashboard: React.FC<SalesLeadDashboardProps> = ({
   onOpenNewLeadModal,
   onOpenNewQuoteModal
 }) => {
-  const { leads, assignLead, setActiveTab } = useCrm();
+  const { leads, assignLead, setActiveTab, employees, campaigns } = useCrm();
 
   const openLeads = leads.filter((l) => l.stage !== 'Won' && l.stage !== 'Lost');
   const wonLeads = leads.filter((l) => l.stage === 'Won');
@@ -35,11 +35,20 @@ export const SalesLeadDashboard: React.FC<SalesLeadDashboardProps> = ({
   const totalWonValue = wonLeads.reduce((acc, l) => acc + l.dealValue, 0);
   const unassignedLead = leads.find((l) => !l.assignedTo || l.assignedTo === 'Unassigned');
 
-  // Rep quotas
-  const repPerformance = [
-    { name: 'Ananya Roy', quota: 500000, closed: 650000, pipeline: 880000, dealsCount: 2, avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80' },
-    { name: 'Rohan Mehta', quota: 500000, closed: 420000, pipeline: 740000, dealsCount: 3, avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80' }
-  ];
+  const unassignedCount = leads.filter((l) => !l.assignedTo || l.assignedTo === 'Unassigned').length;
+  const reps = employees.filter((e) => e.department.toLowerCase().includes('sales'));
+  const repPerformance = reps.map((rep) => {
+    const mine = leads.filter((l) => l.assignedTo === rep.name);
+    const sum = (list: typeof leads) => list.reduce((a, l) => a + l.dealValue, 0);
+    return {
+      name: rep.name,
+      closed: sum(mine.filter((l) => l.stage === 'Won')),
+      pipeline: sum(mine.filter((l) => l.stage !== 'Won' && l.stage !== 'Lost'))
+    };
+  });
+  const newest = leads.find((l) => l.stage === 'New Lead');
+  const adLeads = campaigns.reduce((a, c) => a + c.leads, 0);
+  const cpl = adLeads ? Math.round(campaigns.reduce((a, c) => a + c.spend, 0) / adLeads) : 0;
 
   return (
     <div className="space-y-6">
@@ -96,35 +105,27 @@ export const SalesLeadDashboard: React.FC<SalesLeadDashboardProps> = ({
                   Sales Allocation Queue
                 </p>
                 <p className="text-xs font-semibold text-slate-900">
-                  {unassignedLead ? '1 Lead Awaiting Assignment' : 'All Leads Allocated'}
+                  {unassignedLead ? `${unassignedCount} Awaiting Assignment` : 'All Leads Allocated'}
                 </p>
               </div>
             </div>
-            {unassignedLead && (
-              <span className="rounded-md bg-rose-100 px-1.5 py-0.5 text-[9px] font-bold text-rose-800">
-                &gt;30m
-              </span>
-            )}
           </div>
           <p className="mt-2 text-[11px] text-slate-600">
             {unassignedLead 
-              ? `${unassignedLead.name} (${unassignedLead.company}) captured via Meta Ads.`
+              ? `${unassignedLead.name} (${unassignedLead.company}) captured via ${unassignedLead.source}.`
               : 'Zero unassigned leads. All inbound leads actively owned by sales reps.'}
           </p>
           {unassignedLead && (
             <div className="mt-2.5 flex items-center gap-1.5">
-              <button
-                onClick={() => assignLead(unassignedLead.id, 'Ananya Roy')}
-                className="rounded bg-blue-600 hover:bg-blue-500 text-white px-2 py-1 text-[10px] font-bold shadow-2xs transition-colors"
-              >
-                + Assign Ananya
-              </button>
-              <button
-                onClick={() => assignLead(unassignedLead.id, 'Rohan Mehta')}
-                className="rounded bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 px-2 py-1 text-[10px] font-bold transition-colors"
-              >
-                + Rohan
-              </button>
+              {reps.slice(0, 2).map((rep) => (
+                <button
+                  key={rep.id}
+                  onClick={() => assignLead(unassignedLead.id, rep.name)}
+                  className="rounded bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 px-2 py-1 text-[10px] font-bold transition-colors"
+                >
+                  + {rep.name.split(' ')[0]}
+                </button>
+              ))}
             </div>
           )}
         </div>
@@ -136,22 +137,24 @@ export const SalesLeadDashboard: React.FC<SalesLeadDashboardProps> = ({
               <Clock className="h-4 w-4" />
             </div>
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Upcoming Follow-Up</p>
-              <p className="text-xs font-semibold text-slate-900">Dr. Priya Nambiar (₹4.20L)</p>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Latest New Lead</p>
+              <p className="text-xs font-semibold text-slate-900">{newest ? `${newest.name} (₹${(newest.dealValue / 100000).toFixed(2)}L)` : 'No new leads'}</p>
             </div>
           </div>
           <p className="mt-2 text-[11px] text-slate-600">
-            Scheduled for 02:30 PM: Revised commercial proposal with WhatsApp template dispatch.
+            {newest ? `${newest.company} via ${newest.source}.` : 'New inquiries appear here.'}
           </p>
-          <a
-            href="https://wa.me/919447123091"
-            target="_blank"
-            rel="noreferrer"
-            className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline"
-          >
-            <Phone className="h-3 w-3" />
-            <span>Open Client WhatsApp</span>
-          </a>
+          {newest?.phone && (
+            <a
+              href={`https://wa.me/${newest.phone.replace(/\D/g, '')}`}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline"
+            >
+              <Phone className="h-3 w-3" />
+              <span>Open WhatsApp</span>
+            </a>
+          )}
         </div>
 
         {/* Lead Ingestion Velocity */}
@@ -162,11 +165,11 @@ export const SalesLeadDashboard: React.FC<SalesLeadDashboardProps> = ({
             </div>
             <div>
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Inbound Ad Gateway</p>
-              <p className="text-xs font-semibold text-slate-900">Meta Graph API Active</p>
+              <p className="text-xs font-semibold text-slate-900">Meta Lead Ads</p>
             </div>
           </div>
           <p className="mt-2 text-[11px] text-slate-600">
-            Average Cost Per Lead: <strong className="font-mono text-slate-900">₹487.60</strong> • 482 inbound impressions today.
+            Average cost per lead: <strong className="font-mono text-slate-900">₹{cpl.toLocaleString('en-IN')}</strong> across {campaigns.length} campaigns.
           </p>
           <button
             onClick={() => setActiveTab('meta')}
@@ -188,7 +191,7 @@ export const SalesLeadDashboard: React.FC<SalesLeadDashboardProps> = ({
         </div>
 
         <div className="ent-card p-4">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Closed Won (Month)</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Closed Won</span>
           <p className="mt-1 num-mono text-2xl font-extrabold text-emerald-700">₹{(totalWonValue / 100000).toFixed(2)}L</p>
           <p className="text-[10px] text-slate-500">{wonLeads.length} won contracts</p>
         </div>
@@ -198,7 +201,7 @@ export const SalesLeadDashboard: React.FC<SalesLeadDashboardProps> = ({
           <p className="mt-1 num-mono text-2xl font-extrabold text-slate-900">
             {((wonLeads.length / (leads.length || 1)) * 100).toFixed(1)}%
           </p>
-          <p className="text-[10px] text-slate-500">Target: 20.0%</p>
+          <p className="text-[10px] text-slate-500">Won of all leads</p>
         </div>
 
         <div className="ent-card p-4">
@@ -206,7 +209,7 @@ export const SalesLeadDashboard: React.FC<SalesLeadDashboardProps> = ({
           <p className="mt-1 num-mono text-2xl font-extrabold text-slate-900">
             ₹{((totalPipelineValue + totalWonValue) / (leads.length * 100000 || 1)).toFixed(2)}L
           </p>
-          <p className="text-[10px] text-slate-500">Enterprise B2B tier</p>
+          <p className="text-[10px] text-slate-500">Across all leads</p>
         </div>
       </div>
 
@@ -269,44 +272,21 @@ export const SalesLeadDashboard: React.FC<SalesLeadDashboardProps> = ({
           <div className="flex items-center justify-between pb-3 border-b border-slate-200">
             <div className="flex items-center gap-2">
               <UserCheck className="h-4 w-4 text-slate-700" />
-              <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Quota Attainment</h3>
+              <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Rep Performance</h3>
             </div>
-            <span className="text-[10px] font-mono text-slate-500">Target ₹5.0L</span>
+            
           </div>
 
           <div className="space-y-4">
-            {repPerformance.map((rep) => {
-              const attainment = Math.round((rep.closed / rep.quota) * 100);
-              return (
-                <div key={rep.name} className="space-y-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <img
-                        src={rep.avatar}
-                        alt={rep.name}
-                        className="h-6 w-6 rounded-full object-cover border border-slate-200"
-                      />
-                      <span className="text-xs font-bold text-slate-900">{rep.name}</span>
-                    </div>
-                    <span className="num-mono text-xs font-extrabold text-emerald-700">
-                      {attainment}%
-                    </span>
-                  </div>
-
-                  <div className="w-full h-1.5 rounded-full bg-slate-200 overflow-hidden">
-                    <div
-                      style={{ width: `${Math.min(attainment, 100)}%` }}
-                      className={`h-full rounded-full ${attainment >= 100 ? 'bg-emerald-600' : 'bg-slate-900'}`}
-                    ></div>
-                  </div>
-
-                  <div className="flex justify-between text-[10px] text-slate-500 font-mono">
-                    <span>Closed: ₹{(rep.closed / 100000).toFixed(2)}L</span>
-                    <span>Pipeline: ₹{(rep.pipeline / 100000).toFixed(2)}L</span>
-                  </div>
+            {repPerformance.map((rep) => (
+              <div key={rep.name} className="space-y-1 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <p className="text-xs font-bold text-slate-900">{rep.name}</p>
+                <div className="flex justify-between text-[10px] text-slate-500 font-mono">
+                  <span>Closed: ₹{(rep.closed / 100000).toFixed(2)}L</span>
+                  <span>Pipeline: ₹{(rep.pipeline / 100000).toFixed(2)}L</span>
                 </div>
-              );
-            })}
+              </div>
+            ))}
           </div>
         </div>
 

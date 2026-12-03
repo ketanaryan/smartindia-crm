@@ -1,42 +1,63 @@
-import { NextResponse } from 'next/server';
+import { Role } from '@prisma/client';
 import prisma from '@/lib/prisma';
-import { jsonSuccess, jsonError, getCurrentUser } from '@/lib/auth-guard';
+import { emailTaskAssigned } from '@/lib/email';
+import { jsonSuccess, jsonError, requireRole, handleAuthError } from '@/lib/auth-guard';
+import { clientIp } from '@/lib/rate-limit';
+import { findStaff } from '@/lib/staff';
+import { notifyAssignee, PRIORITIES, TASK_STATUSES } from '@/lib/tasks';
 
-export async function PATCH(
-  request: Request,
-  { params }: { params: Promise<{ id: string; taskId: string }> }
-) {
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string; taskId: string }> }) {
   try {
+    const user = await requireRole([Role.DEVELOPER]);
     const { id, taskId } = await params;
     const body = await request.json();
-    const user = await getCurrentUser();
 
-    const updateData: any = {};
-    if (body.status) updateData.status = body.status;
-    if (body.priority) updateData.priority = body.priority;
-    if (body.deadline) updateData.deadline = body.deadline;
-    if (body.actualHours !== undefined) updateData.actualHours = Number(body.actualHours);
-    if (body.incrementHours) {
-      updateData.actualHours = { increment: Number(body.incrementHours) };
+    const existing = await prisma.task.findFirst({ where: { id: taskId, projectId: id } });
+    if (!existing) return jsonError('Task not found on this project.', 404);
+
+    const data: Record<string, unknown> = {};
+    if (TASK_STATUSES.includes(body.status)) data.status = body.status;
+    if (PRIORITIES.includes(body.priority)) data.priority = body.priority;
+    if (body.deadline) data.deadline = String(body.deadline);
+    if (Number(body.incrementHours) > 0) data.actualHours = { increment: Number(body.incrementHours) };
+
+    if (body.assignedToId !== undefined) {
+      const assignee = await findStaff(body.assignedToId, null);
+      data.assignedToId = assignee?.id ?? null;
+      data.assignedToName = assignee?.name ?? 'Unassigned';
+      data.assignedAvatar = assignee?.avatar ?? null;
     }
+    if (!Object.keys(data).length) return jsonError('Nothing to update.', 400);
 
-    const task = await prisma.task.update({
-      where: { id: taskId },
-      data: updateData
-    });
-
-    await prisma.auditLog.create({
-      data: {
-        userName: user?.name || 'Developer',
-        action: 'UPDATE',
-        entity: 'Task',
-        details: `Updated task "${task.title}": ${JSON.stringify(body)}`,
-        ipAddress: '127.0.0.1'
+    const task = await prisma.$transaction(async (tx) => {
+      const updated = await tx.task.update({ where: { id: taskId }, data });
+      if (updated.assignedToId && updated.assignedToId !== existing.assignedToId) {
+        await notifyAssignee(tx, updated.assignedToId, updated.title, updated.deadline);
       }
+      // Project progress follows the share of completed tasks.
+      if (data.status) {
+        const tasks = await tx.task.findMany({ where: { projectId: id }, select: { status: true } });
+        const done = tasks.filter((t) => t.status === 'Completed').length;
+        await tx.project.update({
+          where: { id },
+          data: { progress: Math.round((done / tasks.length) * 100) },
+        });
+      }
+      await tx.auditLog.create({
+        data: {
+          userName: user.name,
+          action: data.status ? 'STATUS_CHANGE' : 'UPDATE',
+          entity: 'Task',
+          details: `Updated task "${updated.title}"`,
+          ipAddress: clientIp(request),
+        },
+      });
+      return updated;
     });
 
+    if (task.assignedToId && task.assignedToId !== existing.assignedToId) emailTaskAssigned([task.id]);
     return jsonSuccess(task);
-  } catch (error: any) {
-    return jsonError(error.message, 500);
+  } catch (error) {
+    return handleAuthError(error);
   }
 }

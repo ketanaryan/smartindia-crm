@@ -30,7 +30,7 @@ export const ProjectManagerDashboard: React.FC<ProjectManagerDashboardProps> = (
     clients, 
     updateProjectHealth, 
     setActiveTab, 
-    setSelectedProjectId 
+    developers
   } = useCrm();
 
   const activeProjects = projects.filter((p) => p.status === 'Active');
@@ -39,12 +39,12 @@ export const ProjectManagerDashboard: React.FC<ProjectManagerDashboardProps> = (
   const reviewTasks = allTasks.filter((t) => t.status === 'Review');
   const totalBudgetInDelivery = activeProjects.reduce((acc, p) => acc + p.budget, 0);
 
-  // Engineer workloads
-  const developerWorkloads = [
-    { name: 'Amitav Ghosh', role: 'Lead Backend Developer', activeTasks: 3, avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80' },
-    { name: 'Sameer Sheikh', role: 'Full Stack Engineer', activeTasks: 2, avatar: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=150&auto=format&fit=crop&q=80' },
-    { name: 'Nidhi Bansal', role: 'Frontend & UI Specialist', activeTasks: 3, avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80' }
-  ];
+  const nextMilestone = projects
+    .flatMap((p) => p.milestones.map((m) => ({ ...m, project: p })))
+    .filter((m) => m.status === 'Pending' || m.status === 'In Progress')
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
+  const today = new Date().toISOString().split('T')[0];
+  const overdueTasks = allTasks.filter((t) => t.status !== 'Completed' && t.deadline < today);
 
   return (
     <div className="space-y-6">
@@ -128,21 +128,23 @@ export const ProjectManagerDashboard: React.FC<ProjectManagerDashboardProps> = (
             </div>
             <div>
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Milestone Due Soon</p>
-              <p className="text-xs font-semibold text-slate-900">Milestone 2 (₹2,00,000)</p>
+              <p className="text-xs font-semibold text-slate-900">{nextMilestone ? `${nextMilestone.title} (₹${nextMilestone.amount.toLocaleString('en-IN')})` : 'No open milestones'}</p>
             </div>
           </div>
           <p className="mt-2 text-[11px] text-slate-600">
-            Singhania Logistics driver mobile app & real-time sync deliverable due on Nov 30.
+            {nextMilestone ? `${nextMilestone.project.clientCompany}, due ${nextMilestone.dueDate}.` : 'Milestones appear here once projects have them.'}
           </p>
-          <a
-            href="https://wa.me/919820145829"
-            target="_blank"
-            rel="noreferrer"
-            className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline"
-          >
-            <Phone className="h-3 w-3" />
-            <span>Send WhatsApp Milestone Update</span>
-          </a>
+          {nextMilestone && (
+            <a
+              href={`https://wa.me/${nextMilestone.project.clientPhone.replace(/\D/g, '')}`}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline"
+            >
+              <Phone className="h-3 w-3" />
+              <span>Message client on WhatsApp</span>
+            </a>
+          )}
         </div>
 
         {/* Code Review Queue */}
@@ -153,7 +155,7 @@ export const ProjectManagerDashboard: React.FC<ProjectManagerDashboardProps> = (
             </div>
             <div>
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Quality Assurance</p>
-              <p className="text-xs font-semibold text-slate-900">{reviewTasks.length} Pull Requests in Review</p>
+              <p className="text-xs font-semibold text-slate-900">{reviewTasks.length} Tasks in Review</p>
             </div>
           </div>
           <p className="mt-2 text-[11px] text-slate-600">
@@ -191,9 +193,9 @@ export const ProjectManagerDashboard: React.FC<ProjectManagerDashboardProps> = (
         </div>
 
         <div className="ent-card p-4">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">On-Time Handover</span>
-          <p className="mt-1 num-mono text-2xl font-extrabold text-emerald-700">94.2%</p>
-          <p className="text-[10px] text-slate-500">SLA compliance</p>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Overdue Tasks</span>
+          <p className="mt-1 num-mono text-2xl font-extrabold text-emerald-700">{overdueTasks.length}</p>
+          <p className="text-[10px] text-slate-500">Past deadline</p>
         </div>
       </div>
 
@@ -276,32 +278,19 @@ export const ProjectManagerDashboard: React.FC<ProjectManagerDashboardProps> = (
               <Users className="h-4 w-4 text-slate-700" />
               <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Engineering Capacity</h3>
             </div>
-            <span className="text-[10px] font-mono text-slate-500">3 Engineers</span>
+            <span className="text-[10px] font-mono text-slate-500">{developers.length} People</span>
           </div>
 
           <div className="space-y-3">
-            {developerWorkloads.map((dev) => (
-              <div key={dev.name} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <img
-                      src={dev.avatar}
-                      alt={dev.name}
-                      className="h-7 w-7 rounded-full object-cover border border-slate-200"
-                    />
-                    <div>
-                      <p className="text-xs font-bold text-slate-900">{dev.name}</p>
-                      <p className="text-[10px] text-slate-500">{dev.role}</p>
-                    </div>
-                  </div>
-                  <span className="rounded bg-white px-2 py-0.5 text-[10px] font-bold font-mono text-slate-800 border border-slate-200">
-                    {dev.activeTasks} Tasks
-                  </span>
+            {developers.map((dev) => (
+              <div key={dev.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-bold text-slate-900">{dev.name}</p>
+                  <p className="text-[10px] text-slate-500">{dev.designation}</p>
                 </div>
-                <div className="flex justify-between text-[10px] text-slate-500 pt-1 border-t border-slate-200/80">
-                  <span>Sprint Allocation</span>
-                  <span className="text-emerald-700 font-semibold">Active & Healthy</span>
-                </div>
+                <span className="rounded bg-white px-2 py-0.5 text-[10px] font-bold font-mono text-slate-800 border border-slate-200">
+                  {dev.openTasks} tasks · {dev.openHours}h
+                </span>
               </div>
             ))}
           </div>

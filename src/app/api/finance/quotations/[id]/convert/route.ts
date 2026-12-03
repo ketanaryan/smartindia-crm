@@ -1,15 +1,17 @@
+import { Role } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { jsonSuccess, jsonError, getCurrentUser } from '@/lib/auth-guard';
+import { nextInvoiceNumber } from '@/lib/numbering';
+import { jsonSuccess, jsonError, requireRole, handleAuthError } from '@/lib/auth-guard';
 
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireRole([Role.ADMIN, Role.FINANCE]);
     const { id } = await params;
     const body = await request.json();
-    const user = await getCurrentUser();
 
     const quote = await prisma.quotation.findUnique({
       where: { id },
@@ -18,7 +20,11 @@ export async function POST(
 
     if (!quote) return jsonError('Quotation not found', 404);
 
-    const invNum = `SMART/2026-27/${Math.floor(100 + Math.random() * 900)}`;
+    if (quote.status === 'Converted to Invoice') {
+      return jsonError('This quotation has already been converted to an invoice.', 409);
+    }
+
+    const invNum = await nextInvoiceNumber(prisma);
     const billingType = body.billingType || 'Advance Billing';
 
     const result = await prisma.$transaction(async (tx) => {
@@ -31,8 +37,8 @@ export async function POST(
           clientId: quote.clientId,
           clientName: quote.clientName,
           clientCompany: quote.clientCompany,
-          clientGst: quote.client?.gstin || '27AAACA9812C1Z5',
-          clientAddress: quote.client?.address || 'Corporate Park, Mumbai, MH',
+          clientGst: quote.client?.gstin || 'PENDING',
+          clientAddress: quote.client?.address || 'To be updated',
           date: new Date().toISOString().split('T')[0],
           dueDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
           billingType,
@@ -80,6 +86,6 @@ export async function POST(
 
     return jsonSuccess(result, 201);
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }

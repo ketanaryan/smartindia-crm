@@ -1,14 +1,19 @@
+import { Role } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { jsonSuccess, jsonError, getCurrentUser } from '@/lib/auth-guard';
+import { clientIp } from '@/lib/rate-limit';
+import { localDate } from '@/lib/dates';
+import { jsonSuccess, jsonError, requireStaff, handleAuthError } from '@/lib/auth-guard';
 
 export async function GET(request: Request) {
   try {
+    const viewer = await requireStaff();
+    const seesAll = viewer.role === Role.ADMIN || viewer.role === Role.HR;
     const { searchParams } = new URL(request.url);
-    const date = searchParams.get('date') || new Date().toISOString().split('T')[0];
+    const date = searchParams.get('date') || localDate();
 
     const logs = await prisma.attendanceLog.findMany({
-      where: { date },
+      where: { date, ...(seesAll ? {} : { userId: viewer.id }) },
       include: { user: true },
       orderBy: { checkIn: 'desc' }
     });
@@ -27,21 +32,18 @@ export async function GET(request: Request) {
 
     return jsonSuccess(formatted);
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const user = await getCurrentUser();
-    const targetUserId = body.userId || user?.id;
+    const body = await request.json().catch(() => ({}));
+    const user = await requireStaff();
+    const targetUserId =
+      (user.role === Role.ADMIN || user.role === Role.HR) && body.userId ? body.userId : user.id;
 
-    if (!targetUserId) {
-      return jsonError('User identification required for attendance punch', 400);
-    }
-
-    const today = new Date().toISOString().split('T')[0];
+    const today = localDate();
     const now = new Date();
 
     // Check existing log for today
@@ -67,7 +69,7 @@ export async function POST(request: Request) {
           date: today,
           checkIn: now,
           workingHours: 0,
-          ipAddress: body.ipAddress || '103.21.124.89',
+          ipAddress: clientIp(request),
           exception: isLate ? 'Late Arrival' : 'On Time'
         },
         include: { user: true }
@@ -86,6 +88,9 @@ export async function POST(request: Request) {
         }
       });
     } else {
+      if (existingLog.checkOut) {
+        return jsonError('You have already checked out today.', 409);
+      }
       // PUNCH OUT:
       // Calculate working hours between checkIn and now
       const checkInTime = existingLog.checkIn.getTime();
@@ -122,6 +127,6 @@ export async function POST(request: Request) {
       });
     }
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }

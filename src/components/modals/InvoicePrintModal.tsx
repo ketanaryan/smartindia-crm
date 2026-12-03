@@ -1,9 +1,12 @@
 import React from 'react';
 import { X, Printer, Download, ShieldCheck } from 'lucide-react';
 import { useCrm } from '../../context/CrmContext';
+import { useCompany } from '../../lib/use-company';
 
 export const InvoicePrintModal: React.FC = () => {
   const { previewDoc, setPreviewDoc } = useCrm();
+
+  const company = useCompany();
 
   if (!previewDoc) return null;
 
@@ -46,16 +49,11 @@ export const InvoicePrintModal: React.FC = () => {
         {/* Official Letterhead Header */}
         <div className="flex items-start justify-between border-b border-slate-300 pb-6">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-2xl font-black tracking-tight text-slate-900">SMARTINDIA</span>
-              <span className="text-xs font-bold uppercase tracking-wider text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded">
-                Technologies
-              </span>
-            </div>
+            <p className="text-2xl font-black tracking-tight text-slate-900">{company?.name}</p>
             <p className="text-xs text-slate-600 mt-1 max-w-xs">
-              SMARTINDIA TECHNOLOGIES PRIVATE LIMITED<br />
-              Tower 4, Mindspace SEZ, Airoli West, Navi Mumbai, Maharashtra 400708<br />
-              <strong>GSTIN:</strong> 27AAACS1429B1Z8 • <strong>PAN:</strong> AAACS1429B
+              {company?.address}
+              {company?.gstin && <><br /><strong>GSTIN:</strong> {company.gstin}</>}
+              {company?.pan && <> • <strong>PAN:</strong> {company.pan}</>}
             </p>
           </div>
 
@@ -93,7 +91,6 @@ export const InvoicePrintModal: React.FC = () => {
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block mb-1">
               Supply & Payment Mode:
             </span>
-            <p className="text-slate-700 font-medium">Place of Supply: Maharashtra (27)</p>
             <p className="text-slate-700 font-medium">SAC Code: 998314 (IT Design & Dev)</p>
             {isInvoice && (
               <p className="text-slate-700 font-medium">
@@ -143,10 +140,16 @@ export const InvoicePrintModal: React.FC = () => {
             <p className="font-bold text-slate-900 text-[11px] uppercase tracking-wider">
               Bank Remittance Instructions
             </p>
-            <p className="text-slate-600 font-mono">Bank: HDFC Bank Ltd</p>
-            <p className="text-slate-600 font-mono">A/C: 50200098129031 (Current)</p>
-            <p className="text-slate-600 font-mono">IFSC: HDFC0000240</p>
-            <p className="text-slate-600 font-mono">Branch: Airoli Mindspace, Navi Mumbai</p>
+            {company?.bankAccount ? (
+              <>
+                <p className="text-slate-600 font-mono">Bank: {company.bankName}</p>
+                <p className="text-slate-600 font-mono">A/C: {company.bankAccount}</p>
+                <p className="text-slate-600 font-mono">IFSC: {company.bankIfsc}</p>
+                {company.bankBranch && <p className="text-slate-600 font-mono">Branch: {company.bankBranch}</p>}
+              </>
+            ) : (
+              <p className="text-slate-600">Contact our accounts team for bank details.</p>
+            )}
           </div>
 
           {/* Subtotal, GST, Total */}
@@ -213,13 +216,13 @@ export const InvoicePrintModal: React.FC = () => {
         <div className="pt-8 mt-6 border-t border-slate-200 flex items-end justify-between text-xs text-slate-500">
           <div>
             <p>This is a computer-generated document requiring no physical signature.</p>
-            <p className="mt-0.5">SMARTINDIA Operations OS • Verification ID: {data.id}</p>
+            <p className="mt-0.5">Reference: {data.id}</p>
           </div>
 
           <div className="text-center">
             <div className="h-10 border-b border-slate-400 w-36 mb-1"></div>
             <p className="font-bold text-slate-800">Authorized Signatory</p>
-            <p className="text-[10px]">For SMARTINDIA Tech Pvt Ltd</p>
+            <p className="text-[10px]">For {company?.name}</p>
           </div>
         </div>
 

@@ -1,11 +1,20 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
-import { Role } from '@prisma/client';
 import { SESSION_COOKIE_NAME, signSessionToken } from '@/lib/session';
+import { clientIp as getClientIp, rateLimit } from '@/lib/rate-limit';
+import { displayRoleFor } from '@/lib/roles';
 
 export async function POST(request: Request) {
   try {
+    const ip = getClientIp(request);
+    if (!rateLimit(`login:${ip}`, 20, 15 * 60 * 1000)) {
+      return NextResponse.json(
+        { success: false, error: 'Too many sign-in attempts. Try again in a few minutes.' },
+        { status: 429 }
+      );
+    }
+
     const body = await request.json();
     const { email, password, rememberMe } = body;
 
@@ -17,12 +26,18 @@ export async function POST(request: Request) {
     }
 
     const cleanEmail = String(email).toLowerCase().trim();
+    if (!rateLimit(`login:${ip}:${cleanEmail}`, 8, 15 * 60 * 1000)) {
+      return NextResponse.json(
+        { success: false, error: 'Too many sign-in attempts. Try again in a few minutes.' },
+        { status: 429 }
+      );
+    }
     const user = await prisma.user.findUnique({
       where: { email: cleanEmail },
       include: { clientAccount: true }
     });
 
-    if (!user || !user.password) {
+    if (!user || !user.password || user.status !== 'ACTIVE') {
       return NextResponse.json(
         { success: false, error: 'Invalid email or password' },
         { status: 401 }
@@ -37,23 +52,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // Map Prisma Role to Frontend Display Role
-    let displayRole: string = 'Super Admin';
-    if (user.role === Role.ADMIN) displayRole = 'Super Admin';
-    else if (user.role === Role.SALES) displayRole = 'Sales Lead';
-    else if (user.role === Role.HR) displayRole = 'HR Manager';
-    else if (user.role === Role.FINANCE) displayRole = 'Finance Officer';
-    else if (user.role === Role.CLIENT) displayRole = 'Client';
-    else if (user.role === Role.DEVELOPER) {
-      displayRole = (user.designation?.toLowerCase().includes('pm') || user.designation?.toLowerCase().includes('lead'))
-        ? 'Project Manager'
-        : 'Developer';
-    }
-
-    const clientIp =
-      request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-      request.headers.get('x-real-ip') ||
-      'unknown';
+    const displayRole = displayRoleFor(user.role, user.designation);
 
     // Immutable Audit Log entry for secure login
     await prisma.auditLog.create({
@@ -63,7 +62,7 @@ export async function POST(request: Request) {
         action: 'UPDATE',
         entity: 'User',
         details: `Successful authenticated login for ${user.name} (${displayRole})`,
-        ipAddress: clientIp
+        ipAddress: ip
       }
     });
 
@@ -105,6 +104,6 @@ export async function POST(request: Request) {
     return response;
   } catch (err: any) {
     console.error('Login error:', err);
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Sign-in is temporarily unavailable.' }, { status: 500 });
   }
 }

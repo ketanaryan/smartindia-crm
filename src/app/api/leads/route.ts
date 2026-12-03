@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { Role } from '@prisma/client';
 import prisma from '@/lib/prisma';
+import { findStaff } from '@/lib/staff';
+import { clientIp } from '@/lib/rate-limit';
 import { jsonSuccess, jsonError, requireRole, handleAuthError } from '@/lib/auth-guard';
 
 export async function GET(request: Request) {
@@ -33,7 +35,8 @@ export async function GET(request: Request) {
       requirements: l.requirements || '',
       dealValue: l.dealValue,
       stage: l.stage as any,
-      assignedTo: l.assignedToName || undefined,
+      assignedTo: l.assignedToName || 'Unassigned',
+      assignedToId: l.assignedToId || undefined,
       assignedAvatar: l.assignedAvatar || undefined,
       createdAt: l.createdAt.toLocaleDateString('en-IN', { month: 'short', day: 'numeric' }),
       lastFollowUp: l.followUps[0] ? new Date(l.followUps[0].scheduledAt).toLocaleDateString('en-IN') : undefined,
@@ -56,6 +59,10 @@ export async function POST(request: Request) {
   try {
     const user = await requireRole([Role.ADMIN, Role.SALES, Role.DEVELOPER]);
     const body = await request.json();
+    if (!String(body.name || '').trim() || !(body.email || body.phone)) {
+      return jsonError('Name and at least one of email or phone are required.', 400);
+    }
+    const assignee = await findStaff(body.assignedToId, body.assignedToName || body.assignedTo);
 
     // Check duplicate leadgenId if provided
     if (body.leadgenId) {
@@ -71,17 +78,17 @@ export async function POST(request: Request) {
       data: {
         name: body.name,
         company: body.company || 'Individual Client',
-        email: body.email,
-        phone: body.phone,
+        email: body.email || '',
+        phone: body.phone || '',
         source: body.source || 'Meta Ads',
         campaignName: body.campaignName,
         campaignId: body.campaignId,
         requirements: body.requirements || 'General Inquiry',
         dealValue: Number(body.dealValue || 0),
         stage: body.stage || 'New Lead',
-        assignedToId: body.assignedToId,
-        assignedToName: body.assignedToName || 'Unassigned',
-        assignedAvatar: body.assignedAvatar,
+        assignedToId: assignee?.id,
+        assignedToName: assignee?.name || 'Unassigned',
+        assignedAvatar: assignee?.avatar,
         leadgenId: body.leadgenId,
         activities: {
           create: {
@@ -103,13 +110,12 @@ export async function POST(request: Request) {
         action: 'CREATE',
         entity: 'Lead',
         details: `Created new lead ${lead.name} (${lead.company}) with valuation ₹${lead.dealValue.toLocaleString('en-IN')}`,
-        ipAddress: '127.0.0.1'
+        ipAddress: clientIp(request)
       }
     });
 
     return jsonSuccess(lead, 201);
   } catch (error: any) {
-    console.error('Error creating lead:', error);
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }

@@ -1,6 +1,8 @@
+import { Role } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { jsonSuccess, jsonError, getCurrentUser } from '@/lib/auth-guard';
+import { nextInvoiceNumber } from '@/lib/numbering';
+import { jsonSuccess, jsonError, requireRole, requireAuth, handleAuthError, assertProjectAccess } from '@/lib/auth-guard';
 
 export async function GET(
   request: Request,
@@ -8,6 +10,8 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
+    const viewer = await requireAuth();
+    await assertProjectAccess(viewer, id);
     const project = await prisma.project.findUnique({
       where: { id },
       include: {
@@ -20,9 +24,12 @@ export async function GET(
     });
 
     if (!project) return jsonError('Project not found', 404);
+    if (viewer.role === Role.CLIENT) {
+      return jsonSuccess({ ...project, tasks: [], channels: project.channels.filter((c) => c.isClientVisible) });
+    }
     return jsonSuccess(project);
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }
 
@@ -31,9 +38,9 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireRole([Role.ADMIN, Role.DEVELOPER]);
     const { id } = await params;
     const body = await request.json();
-    const user = await getCurrentUser();
 
     const existingProject = await prisma.project.findUnique({
       where: { id },
@@ -63,7 +70,7 @@ export async function PATCH(
         const gstRate = 18;
         const gstAmount = Math.round((remainingUnbilled * gstRate) / 100);
         const totalAmount = remainingUnbilled + gstAmount;
-        const invNum = `SMART/2026-27/${Math.floor(100 + Math.random() * 900)}`;
+        const invNum = await nextInvoiceNumber(prisma);
 
         generatedFinalInvoice = await prisma.invoice.create({
           data: {
@@ -151,7 +158,6 @@ export async function PATCH(
       finalInvoice: generatedFinalInvoice
     });
   } catch (error: any) {
-    console.error('Error updating project:', error);
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }

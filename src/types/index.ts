@@ -57,7 +57,7 @@ export interface Lead {
   company: string;
   email: string;
   phone: string;
-  source: 'Meta Ads' | 'Instagram Direct' | 'Website Form' | 'Referral' | 'Google Search';
+  source: 'Meta Ads' | 'Instagram Direct' | 'Website Form' | 'Website Chat' | 'WhatsApp' | 'Referral' | 'Google Search';
   campaignName?: string;
   requirements: string;
   dealValue: number;
@@ -110,6 +110,8 @@ export interface ProjectTask {
   projectId: string;
   title: string;
   assignedTo: string;
+  assignedToId?: string;
+  description?: string;
   assignedAvatar: string;
   priority: 'Urgent' | 'High' | 'Medium' | 'Low';
   status: 'Pending' | 'In Progress' | 'Review' | 'Completed';
@@ -299,4 +301,15 @@ export interface NotificationItem {
   read: boolean;
   actionLabel?: string;
   actionTargetTab?: string;
+}
+
+export interface Developer {
+  id: string;
+  name: string;
+  avatar: string | null;
+  designation: string | null;
+  department: string | null;
+  isProjectManager: boolean;
+  openTasks: number;
+  openHours: number;
 }

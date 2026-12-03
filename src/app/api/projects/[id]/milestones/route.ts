@@ -1,15 +1,18 @@
+import { Role } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { jsonSuccess, jsonError, getCurrentUser } from '@/lib/auth-guard';
+import { jsonSuccess, jsonError, requireRole, handleAuthError } from '@/lib/auth-guard';
 
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireRole([Role.ADMIN, Role.DEVELOPER]);
     const { id } = await params;
     const body = await request.json();
-    const user = await getCurrentUser();
+
+    if (!body.title || !body.dueDate) return jsonError('Milestone title and due date are required.', 400);
 
     const milestone = await prisma.milestone.create({
       data: {
@@ -34,6 +37,6 @@ export async function POST(
 
     return jsonSuccess(milestone, 201);
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }

@@ -1,32 +1,36 @@
-import { NextResponse } from 'next/server';
-import crypto from 'crypto';
+import { after, NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
-
-const META_GRAPH_VERSION = 'v19.0';
-
-function verifyMetaSignature(rawBody: string, signatureHeader: string | null, appSecret: string): boolean {
-  if (!signatureHeader || !signatureHeader.startsWith('sha256=')) {
-    return false;
-  }
-  const expected = crypto
-    .createHmac('sha256', appSecret)
-    .update(rawBody, 'utf8')
-    .digest('hex');
-  const received = signatureHeader.slice('sha256='.length);
-  const expectedBuf = Buffer.from(expected, 'utf8');
-  const receivedBuf = Buffer.from(received, 'utf8');
-  if (expectedBuf.length !== receivedBuf.length) return false;
-  return crypto.timingSafeEqual(expectedBuf, receivedBuf);
-}
+import { emailNewInquiry } from '@/lib/email';
+import { leastLoadedSalesRep } from '@/lib/inquiries';
+import { verifyMetaSignature } from '@/lib/meta-signature';
+import { graphBase, greetNewLead, toWaNumber } from '@/lib/whatsapp';
 
 function extractFieldMap(fieldData: Array<{ name: string; values?: string[] }> = []): Record<string, string> {
   const map: Record<string, string> = {};
   for (const field of fieldData) {
     if (field?.name && Array.isArray(field.values) && field.values.length > 0) {
-      map[field.name.toLowerCase()] = field.values[0];
+      map[field.name.toLowerCase()] = String(field.values.join(', ')).slice(0, 500);
     }
   }
   return map;
+}
+
+/** Reads the submitted form from Meta. Throws so that Meta redelivers the event later. */
+async function fetchLead(leadgenId: string, accessToken: string) {
+  const read = (fields: string) =>
+    fetch(`${graphBase()}/${encodeURIComponent(leadgenId)}?fields=${fields}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(15_000),
+    });
+  let response = await read('field_data,form_id,ad_id,campaign_name,platform,created_time');
+  // Campaign details need extra ad permissions; the form answers matter most.
+  if (!response.ok) response = await read('field_data,form_id,created_time');
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data?.field_data) {
+    throw new Error(`Meta lead ${leadgenId} could not be read: ${data?.error?.message || response.status}`);
+  }
+  return data;
 }
 
 /**
@@ -39,7 +43,9 @@ export async function GET(request: Request) {
   const token = searchParams.get('hub.verify_token');
   const challenge = searchParams.get('hub.challenge');
 
-  const expectedToken = process.env.META_VERIFY_TOKEN || 'smartindia_meta_verify_2026';
+  const expectedToken =
+    process.env.META_VERIFY_TOKEN ||
+    (process.env.NODE_ENV === 'production' ? null : 'smartindia_meta_verify_2026');
 
   if (mode === 'subscribe' && token === expectedToken && challenge) {
     return new Response(challenge, {
@@ -61,6 +67,10 @@ export async function POST(request: Request) {
     const appSecret = process.env.META_APP_SECRET;
     const signature = request.headers.get('x-hub-signature-256');
 
+    const isProduction = process.env.NODE_ENV === 'production';
+    if (isProduction && !appSecret) {
+      return NextResponse.json({ success: false, error: 'Webhook is not configured' }, { status: 503 });
+    }
     if (appSecret && !verifyMetaSignature(rawBody, signature, appSecret)) {
       return NextResponse.json({ success: false, error: 'Invalid X-Hub-Signature-256' }, { status: 401 });
     }
@@ -95,7 +105,7 @@ export async function POST(request: Request) {
     }
 
     // Fallback: allow direct webhook testing payloads { leadgenId, name, email, phone, ... }
-    if (leadEvents.length === 0 && (payload.leadgenId || payload.email || payload.phone)) {
+    if (!isProduction && leadEvents.length === 0 && (payload.leadgenId || payload.email || payload.phone)) {
       const directId = String(payload.leadgenId || `meta_direct_${Date.now()}`);
       const existing = await prisma.lead.findUnique({ where: { leadgenId: directId } });
       if (!existing) {
@@ -123,128 +133,110 @@ export async function POST(request: Request) {
         });
         ingestedLeads.push(created);
       }
-      return NextResponse.json({ success: true, ingested: ingestedLeads.length, leads: ingestedLeads }, { status: 200 });
+      return NextResponse.json({ success: true, ingested: ingestedLeads.length }, { status: 200 });
     }
 
     // Process each Meta leadgen event
+    if (leadEvents.length && !accessToken) {
+      console.error('Meta lead received but META_ACCESS_TOKEN is not set.');
+      return NextResponse.json({ success: false, error: 'Lead access is not configured' }, { status: 503 });
+    }
     for (const evt of leadEvents) {
       const existing = await prisma.lead.findUnique({ where: { leadgenId: evt.leadgenId } });
-      if (existing) continue; // Idempotent deduplication
+      if (existing) continue; // Meta may deliver an event more than once
 
-      let name = 'Meta Lead Prospect';
-      let email = 'not-provided@meta.lead';
-      let phone = '+91 00000 00000';
-      let company = 'Facebook Lead Inquiry';
-      let campaignName = 'Facebook Lead Ads';
-      let source = 'Meta Ads';
-      let requirements = `Form ID: ${evt.formId || 'N/A'}`;
+      const graphData = await fetchLead(evt.leadgenId, accessToken!);
+      const fields = extractFieldMap(graphData.field_data);
+      const name = fields.full_name || [fields.first_name, fields.last_name].filter(Boolean).join(' ') || 'Meta lead';
+      const email = (fields.email || fields.work_email || '').toLowerCase();
+      const phone = fields.phone_number || fields.phone || fields.whatsapp_number || '';
+      const company = fields.company_name || fields.organization || fields.business_name || 'Individual';
+      const campaignName: string = graphData.campaign_name || 'Facebook Lead Ads';
+      const source = graphData.platform === 'ig' ? 'Instagram Direct' : 'Meta Ads';
+      const standard = ['full_name', 'first_name', 'last_name', 'email', 'work_email', 'phone_number', 'phone', 'company_name'];
+      const requirements =
+        Object.entries(fields)
+          .filter(([key]) => !standard.includes(key))
+          .map(([key, value]) => `${key.replace(/_/g, ' ')}: ${value}`)
+          .join('\n') || `Lead form ${evt.formId || ''}`.trim();
 
-      // Fetch full lead details from Meta Graph API if META_ACCESS_TOKEN is configured
-      if (accessToken) {
-        try {
-          const graphUrl = `https://graph.facebook.com/${META_GRAPH_VERSION}/${evt.leadgenId}?fields=field_data,ad_id,ad_name,campaign_id,campaign_name,form_id,platform,created_time&access_token=${encodeURIComponent(accessToken)}`;
-          const graphRes = await fetch(graphUrl);
-          if (graphRes.ok) {
-            const graphData = await graphRes.json();
-            const fields = extractFieldMap(graphData.field_data);
+      const campaign = await prisma.adCampaign.findFirst({ where: { name: campaignName } });
 
-            name =
-              fields.full_name ||
-              [fields.first_name, fields.last_name].filter(Boolean).join(' ') ||
-              name;
-            email = fields.email || fields.work_email || email;
-            phone = fields.phone_number || fields.phone || phone;
-            company = fields.company_name || fields.organization || fields.business_name || company;
-            if (graphData.campaign_name) campaignName = graphData.campaign_name;
-            if (graphData.platform === 'ig') source = 'Instagram Direct';
-
-            const extraNotes = Object.entries(fields)
-              .filter(([k]) => !['full_name', 'first_name', 'last_name', 'email', 'work_email', 'phone_number', 'phone', 'company_name'].includes(k))
-              .map(([k, v]) => `${k}: ${v}`)
-              .join(' | ');
-            if (extraNotes) requirements = extraNotes;
-          }
-        } catch (graphErr) {
-          console.error('Meta Graph API lead fetch error:', graphErr);
-        }
-      }
-
-      // Match or create campaign in DB
-      let matchedCampaign = await prisma.adCampaign.findFirst({
-        where: { name: campaignName },
-      });
-
-      if (!matchedCampaign) {
-        matchedCampaign = await prisma.adCampaign.findFirst({
-          where: { status: 'ACTIVE' },
-        });
-      }
-
-      const createdLead = await prisma.lead.create({
-        data: {
-          leadgenId: evt.leadgenId,
-          name,
-          company,
-          email,
-          phone,
-          source,
-          campaignName,
-          campaignId: matchedCampaign?.id,
-          requirements,
-          dealValue: 0,
-          stage: 'New Lead',
-          assignedToName: 'Unassigned',
-          activities: {
-            create: {
-              author: 'Meta Ads Webhook',
-              content: `Live Meta Lead Ads capture (leadgen_id: ${evt.leadgenId}, form_id: ${evt.formId || 'N/A'}).`,
-              type: 'CALL_NOTE',
+      let leadId: string;
+      try {
+        leadId = await prisma.$transaction(async (tx) => {
+          const rep = await leastLoadedSalesRep(tx);
+          const lead = await tx.lead.create({
+            data: {
+              leadgenId: evt.leadgenId,
+              name,
+              company,
+              email,
+              phone,
+              waId: toWaNumber(phone) || null,
+              source,
+              campaignName,
+              campaignId: campaign?.id,
+              requirements,
+              stage: 'New Lead',
+              assignedToId: rep?.id,
+              assignedToName: rep?.name || 'Unassigned',
+              assignedAvatar: rep?.avatar,
+              activities: {
+                create: {
+                  author: 'Meta Ads Webhook',
+                  content: `Live Meta Lead Ads capture (leadgen_id: ${evt.leadgenId}, form_id: ${evt.formId || 'N/A'}).`,
+                  type: 'SYSTEM',
+                },
+              },
             },
-          },
-        },
-      });
-
-      if (matchedCampaign) {
-        const nextLeads = matchedCampaign.leadsCount + 1;
-        await prisma.adCampaign.update({
-          where: { id: matchedCampaign.id },
-          data: {
-            leadsCount: nextLeads,
-            cpl: nextLeads > 0 ? Math.round((matchedCampaign.spend / nextLeads) * 100) / 100 : 0,
-          },
+          });
+          if (campaign) {
+            await tx.adCampaign.update({
+              where: { id: campaign.id },
+              data: {
+                leadsCount: { increment: 1 },
+                cpl: Math.round((campaign.spend / (campaign.leadsCount + 1)) * 100) / 100,
+              },
+            });
+          }
+          await tx.notification.create({
+            data: {
+              userId: rep?.id,
+              title: 'New Meta Lead Captured',
+              description: `${name} (${company}) arrived from ${campaignName}.`,
+              type: 'success',
+              actionLabel: 'Open Pipeline',
+              actionTargetTab: 'leads',
+            },
+          });
+          await tx.auditLog.create({
+            data: {
+              userName: 'Meta Webhook',
+              action: 'CREATE',
+              entity: 'Lead',
+              details: `Ingested Meta Lead ${evt.leadgenId} (${name} · ${company})`,
+              ipAddress: request.headers.get('x-forwarded-for') || 'meta-webhook',
+            },
+          });
+          return lead.id;
         });
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') continue;
+        throw error;
       }
 
-      await prisma.notification.create({
-        data: {
-          title: 'New Meta Lead Captured',
-          description: `${name} (${company}) arrived from ${campaignName}.`,
-          type: 'success',
-          actionLabel: 'Open Pipeline',
-          actionTargetTab: 'leads',
-        },
-      });
-
-      await prisma.auditLog.create({
-        data: {
-          userName: 'Meta Webhook',
-          action: 'CREATE',
-          entity: 'Lead',
-          details: `Ingested Meta Lead ${evt.leadgenId} (${name} · ${company})`,
-          ipAddress: request.headers.get('x-forwarded-for') || 'meta-webhook',
-        },
-      });
-
-      ingestedLeads.push(createdLead);
+      ingestedLeads.push(leadId);
+      emailNewInquiry(leadId);
+      after(() => greetNewLead(leadId).catch((error) => console.error('WhatsApp welcome error:', error)));
     }
 
     return NextResponse.json({
       success: true,
       ingested: ingestedLeads.length,
-      leads: ingestedLeads,
     });
   } catch (error: any) {
     console.error('Meta webhook error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Webhook processing failed' }, { status: 500 });
   }
 }

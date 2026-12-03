@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { jsonSuccess, jsonError, requireAuth, handleAuthError } from '@/lib/auth-guard';
+import { displayRoleFor } from '@/lib/roles';
+import { jsonSuccess, jsonError, requireAuth, handleAuthError, assertProjectAccess } from '@/lib/auth-guard';
 import { Role } from '@prisma/client';
 
 export async function GET(request: Request) {
@@ -18,8 +19,8 @@ export async function GET(request: Request) {
     const channels = await prisma.chatChannel.findMany({
       where: {
         ...(projectId ? { projectId } : {}),
-        ...(isClientUser 
-          ? { isClientVisible: true } 
+        ...(isClientUser
+          ? { isClientVisible: true, project: { client: { portalUserId: user.id } } } 
           : channelType === 'all' 
             ? {} 
             : { isClientVisible: channelType === 'client' })
@@ -73,6 +74,10 @@ export async function POST(request: Request) {
     }
 
     const isClientVisible = channelType === 'client';
+    const content = String(body.content || '').trim();
+    if (!content || content.length > 4000) return jsonError('Message must be between 1 and 4000 characters.', 400);
+    if (!body.projectId) return jsonError('Select a project before sending a message.', 400);
+    await assertProjectAccess(user, body.projectId);
 
     // Find or create channel
     let channel = await prisma.chatChannel.findFirst({
@@ -97,10 +102,10 @@ export async function POST(request: Request) {
       data: {
         channelId: channel.id,
         senderId: user?.id || null,
-        senderName: user?.name || body.senderName || 'Team Member',
-        senderRole: user?.role ? String(user.role) : body.senderRole || 'Engineering',
-        senderAvatar: body.senderAvatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
-        content: body.content,
+        senderName: user.name,
+        senderRole: displayRoleFor(user.role, user.designation),
+        senderAvatar: user.avatar || null,
+        content,
         attachmentName: body.attachment?.name || null,
         attachmentSize: body.attachment?.size || null,
         attachmentType: body.attachment?.type || null,
@@ -127,6 +132,6 @@ export async function POST(request: Request) {
         : undefined
     }, 201);
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }

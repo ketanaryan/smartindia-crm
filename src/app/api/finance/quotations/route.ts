@@ -1,25 +1,31 @@
+import { Role } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { jsonSuccess, jsonError, getCurrentUser } from '@/lib/auth-guard';
+import { nextQuotationNumber } from '@/lib/numbering';
+import { jsonSuccess, jsonError, requireRole, handleAuthError } from '@/lib/auth-guard';
 
 export async function GET() {
   try {
+    await requireRole([Role.FINANCE, Role.SALES]);
     const quotations = await prisma.quotation.findMany({
       include: { items: true },
       orderBy: { createdAt: 'desc' }
     });
     return jsonSuccess(quotations);
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }
 
 export async function POST(request: Request) {
   try {
+    const user = await requireRole([Role.ADMIN, Role.FINANCE, Role.SALES]);
     const body = await request.json();
-    const user = await getCurrentUser();
 
     const items = body.items || [];
+    if (!items.length || !body.clientName || !body.clientCompany) {
+      return jsonError('Client name, company and at least one line item are required.', 400);
+    }
     const subtotal = items.reduce((acc: number, item: any) => acc + (Number(item.quantity) * Number(item.unitPrice)), 0);
     const discountPercent = Number(body.discountPercent || 0);
     const discountedSubtotal = subtotal * (1 - discountPercent / 100);
@@ -27,7 +33,7 @@ export async function POST(request: Request) {
     const gstAmount = Math.round((discountedSubtotal * gstRate) / 100);
     const total = discountedSubtotal + gstAmount;
 
-    const quoteNum = `SMART/2026-27/QT-${Math.floor(100 + Math.random() * 900)}`;
+    const quoteNum = await nextQuotationNumber(prisma);
 
     const quotation = await prisma.quotation.create({
       data: {
@@ -70,6 +76,6 @@ export async function POST(request: Request) {
 
     return jsonSuccess(quotation, 201);
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }

@@ -30,13 +30,13 @@ export const NewClientOnboardingModal: React.FC<NewClientOnboardingModalProps> =
   const [clientSpoc, setClientSpoc] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('+91 ');
-  const [gstin, setGstin] = useState('27AAACS1429B1Z8');
+  const [gstin, setGstin] = useState('');
   const [address, setAddress] = useState('');
   const [industry, setIndustry] = useState('Logistics & Supply Chain');
   const [totalContractValue, setTotalContractValue] = useState(500000);
   const [advancePercent, setAdvancePercent] = useState(40);
-  const [accountManager, setAccountManager] = useState(employees[1]?.name || 'Ananya Roy');
-  const [techStackStr, setTechStackStr] = useState('Next.js 14, PostgreSQL, Socket.io, Tailwind');
+  const [accountManager, setAccountManager] = useState('');
+  const [techStackStr, setTechStackStr] = useState('');
   const [enablePortal, setEnablePortal] = useState(true);
 
   if (!isOpen) return null;
@@ -56,13 +56,13 @@ export const NewClientOnboardingModal: React.FC<NewClientOnboardingModalProps> =
         clientSpoc: clientSpoc.trim(),
         email: email.trim(),
         phone: phone.trim(),
-        gstin: gstin.trim().toUpperCase(),
-        address: address.trim() || 'Corporate Headquarters, Maharashtra, India',
+        gstin: gstin.trim().toUpperCase() || 'PENDING',
+        address: address.trim() || 'Not provided',
         industry,
         portalAccessEnabled: enablePortal,
         portalLoginUsername: `client.${companyName.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
-        accountManager,
-        totalContractValue: Number(totalContractValue) || 500000,
+        accountManager: accountManager || employees[0]?.name || 'Unassigned',
+        totalContractValue: Number(totalContractValue),
         activeProjectsCount: 1,
         status: 'Active'
       },
@@ -241,6 +241,7 @@ export const NewClientOnboardingModal: React.FC<NewClientOnboardingModalProps> =
                   onChange={(e) => setAccountManager(e.target.value)}
                   className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs focus:border-slate-900 focus:outline-hidden"
                 >
+                  <option value="">Select a staff member</option>
                   {employees.map((emp) => (
                     <option key={emp.id} value={emp.name}>
                       {emp.name} ({emp.department})

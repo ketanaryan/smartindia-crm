@@ -1,9 +1,12 @@
+import { Role } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { jsonSuccess, jsonError, getCurrentUser } from '@/lib/auth-guard';
+import { jsonSuccess, requireRole, requireAuth, handleAuthError } from '@/lib/auth-guard';
 
 export async function GET(request: Request) {
   try {
+    const viewer = await requireAuth();
+    const isClient = viewer.role === Role.CLIENT;
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status');
     const clientId = searchParams.get('clientId');
@@ -11,7 +14,8 @@ export async function GET(request: Request) {
     const projects = await prisma.project.findMany({
       where: {
         ...(status ? { status } : {}),
-        ...(clientId ? { clientId } : {})
+        ...(clientId ? { clientId } : {}),
+        ...(isClient ? { client: { portalUserId: viewer.id } } : {})
       },
       include: {
         client: true,
@@ -48,11 +52,13 @@ export async function GET(request: Request) {
         dueDate: m.dueDate,
         completionPercent: m.completionPercent
       })),
-      tasks: p.tasks.map((t) => ({
+      tasks: (isClient ? [] : p.tasks).map((t) => ({
         id: t.id,
         projectId: t.projectId,
         title: t.title,
         assignedTo: t.assignedToName || 'Unassigned',
+        assignedToId: t.assignedToId || undefined,
+        description: t.description || undefined,
         assignedAvatar: t.assignedAvatar || undefined,
         priority: t.priority as any,
         status: t.status as any,
@@ -64,14 +70,14 @@ export async function GET(request: Request) {
 
     return jsonSuccess(formatted);
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }
 
 export async function POST(request: Request) {
   try {
+    const user = await requireRole([Role.ADMIN, Role.DEVELOPER]);
     const body = await request.json();
-    const user = await getCurrentUser();
 
     const project = await prisma.project.create({
       data: {
@@ -81,7 +87,7 @@ export async function POST(request: Request) {
         clientCompany: body.clientCompany,
         clientEmail: body.clientEmail,
         clientPhone: body.clientPhone,
-        techStack: body.techStack || ['Next.js 15', 'Node.js', 'PostgreSQL'],
+        techStack: body.techStack || [],
         budget: Number(body.budget || 0),
         invoicedAmount: Number(body.invoicedAmount || 0),
         paidAmount: Number(body.paidAmount || 0),
@@ -110,6 +116,6 @@ export async function POST(request: Request) {
 
     return jsonSuccess(project, 201);
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }

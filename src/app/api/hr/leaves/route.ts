@@ -1,10 +1,13 @@
+import { Role } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { jsonSuccess, jsonError, getCurrentUser } from '@/lib/auth-guard';
+import { jsonSuccess, jsonError, requireRole, requireStaff, handleAuthError } from '@/lib/auth-guard';
 
 export async function GET() {
   try {
+    const viewer = await requireStaff();
     const leaves = await prisma.leaveRequest.findMany({
+      where: viewer.role === Role.ADMIN || viewer.role === Role.HR ? undefined : { userId: viewer.id },
       include: { user: true },
       orderBy: { appliedOn: 'desc' }
     });
@@ -25,18 +28,18 @@ export async function GET() {
 
     return jsonSuccess(formatted);
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const user = await getCurrentUser();
-    const targetUserId = body.employeeId || user?.id;
-
-    if (!targetUserId) {
-      return jsonError('Employee ID required for leave request', 400);
+    const user = await requireStaff();
+    const targetUserId =
+      (user.role === Role.ADMIN || user.role === Role.HR) && body.employeeId ? body.employeeId : user.id;
+    if (!body.startDate || !body.endDate || !body.reason || !(Number(body.days) > 0)) {
+      return jsonError('Dates, duration and reason are required.', 400);
     }
 
     const leave = await prisma.leaveRequest.create({
@@ -64,7 +67,7 @@ export async function POST(request: Request) {
 
     return jsonSuccess(leave, 201);
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }
 
@@ -72,9 +75,9 @@ export async function PATCH(request: Request) {
   try {
     const body = await request.json();
     const { leaveId, status, managerComment } = body;
-    const user = await getCurrentUser();
+    const user = await requireRole([Role.HR]);
 
-    if (!leaveId || !status) {
+    if (!leaveId || !['Approved', 'Rejected'].includes(status)) {
       return jsonError('leaveId and status (Approved | Rejected) are required', 400);
     }
 
@@ -85,6 +88,13 @@ export async function PATCH(request: Request) {
 
     if (!existingLeave) {
       return jsonError('Leave request not found', 404);
+    }
+
+    if (existingLeave.status !== 'Pending') {
+      return jsonError('This leave request has already been reviewed.', 409);
+    }
+    if (existingLeave.userId === user.id && user.role !== Role.ADMIN) {
+      return jsonError('You cannot review your own leave request.', 403);
     }
 
     const result = await prisma.$transaction(async (tx) => {
@@ -133,6 +143,6 @@ export async function PATCH(request: Request) {
 
     return jsonSuccess(result);
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }

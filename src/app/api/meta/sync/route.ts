@@ -1,9 +1,10 @@
+import { graphBase } from '@/lib/whatsapp';
 import { NextResponse } from 'next/server';
 import { Role } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { jsonSuccess, jsonError, requireRole, handleAuthError } from '@/lib/auth-guard';
 
-const META_GRAPH_VERSION = 'v19.0';
+
 
 /**
  * POST /api/meta/sync
@@ -24,7 +25,7 @@ export async function POST() {
 
     const adAccountId = rawAccountId.startsWith('act_') ? rawAccountId : `act_${rawAccountId}`;
     const fields = 'id,name,status,insights.date_preset(maximum){spend,impressions,clicks,ctr,actions}';
-    const url = `https://graph.facebook.com/${META_GRAPH_VERSION}/${adAccountId}/campaigns?fields=${encodeURIComponent(fields)}&limit=50&access_token=${encodeURIComponent(accessToken)}`;
+    const url = `${graphBase()}/${adAccountId}/campaigns?fields=${encodeURIComponent(fields)}&limit=50&access_token=${encodeURIComponent(accessToken)}`;
 
     const res = await fetch(url);
     const payload = await res.json();

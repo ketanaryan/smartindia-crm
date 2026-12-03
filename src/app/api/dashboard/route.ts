@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { jsonSuccess, jsonError, getCurrentUser } from '@/lib/auth-guard';
+import { jsonSuccess, requireStaff, handleAuthError } from '@/lib/auth-guard';
 
 export async function GET(request: Request) {
   try {
+    await requireStaff();
     const { searchParams } = new URL(request.url);
     const range = searchParams.get('range') || 'This Month';
 
@@ -55,7 +56,7 @@ export async function GET(request: Request) {
     const metaAccount = await prisma.metaAccount.findFirst({
       orderBy: { tokenExpiresAt: 'desc' }
     });
-    let metaTokenDays = 45;
+    let metaTokenDays: number | null = null;
     if (metaAccount) {
       const diffMs = metaAccount.tokenExpiresAt.getTime() - Date.now();
       metaTokenDays = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
@@ -72,9 +73,9 @@ export async function GET(request: Request) {
     });
 
     const repLeaderboard = salesReps.map((rep) => {
-      const target = rep.salesTargets[0]?.targetAmount || 1500000;
-      const achieved = rep.salesTargets[0]?.achievedAmount || 1200000;
-      const deals = rep.salesTargets[0]?.dealsWon || 4;
+      const target = rep.salesTargets[0]?.targetAmount || 0;
+      const achieved = rep.salesTargets[0]?.achievedAmount || 0;
+      const deals = rep.salesTargets[0]?.dealsWon || 0;
       return {
         id: rep.id,
         name: rep.name,
@@ -111,7 +112,6 @@ export async function GET(request: Request) {
       recentProjects: projects.slice(0, 5)
     });
   } catch (error: any) {
-    console.error('Error fetching dashboard aggregations:', error);
-    return jsonError(error.message || 'Internal Server Error', 500);
+    return handleAuthError(error);
   }
 }

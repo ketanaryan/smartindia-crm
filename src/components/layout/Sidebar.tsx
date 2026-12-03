@@ -8,7 +8,9 @@ import {
   Users2,
   ReceiptIndianRupee,
   FileSpreadsheet,
-  Building2
+  Building2,
+  Bot,
+  MessageCircle
 } from 'lucide-react';
 import { useCrm } from '../../context/CrmContext';
 
@@ -16,8 +18,8 @@ export const Sidebar: React.FC = () => {
   const { activeTab, setActiveTab, currentRole, leads, projects, invoices, employees } = useCrm();
 
   const roleAllowedTabs: Record<string, string[]> = {
-    'Super Admin':    ['dashboard', 'meta', 'leads', 'projects', 'chat', 'hr', 'finance', 'reports'],
-    'Sales Lead':     ['dashboard', 'meta', 'leads', 'projects', 'finance', 'chat'],
+    'Super Admin':    ['dashboard', 'assistant', 'whatsapp', 'meta', 'leads', 'projects', 'chat', 'hr', 'finance', 'reports'],
+    'Sales Lead':     ['dashboard', 'assistant', 'whatsapp', 'meta', 'leads', 'projects', 'finance', 'chat'],
     'Project Manager':['dashboard', 'projects', 'leads', 'chat', 'hr'],
     'Developer':      ['dashboard', 'projects', 'chat', 'hr'],
     'HR Manager':     ['dashboard', 'hr', 'chat'],
@@ -25,7 +27,7 @@ export const Sidebar: React.FC = () => {
     'Client':         ['client-portal', 'chat']
   };
 
-  const allowed = roleAllowedTabs[currentRole] || roleAllowedTabs['Super Admin'];
+  const allowed = roleAllowedTabs[currentRole] || roleAllowedTabs['Developer'];
 
   useEffect(() => {
     if (!allowed.includes(activeTab)) {
@@ -53,17 +55,31 @@ export const Sidebar: React.FC = () => {
       badgeColor: 'text-emerald-500',
     },
     {
+      id: 'assistant',
+      label: 'AI Assistant',
+      icon: Bot,
+      badge: null,
+      badgeColor: '',
+    },
+    {
+      id: 'whatsapp',
+      label: 'WhatsApp',
+      icon: MessageCircle,
+      badge: null,
+      badgeColor: '',
+    },
+    {
       id: 'client-portal',
       label: 'Client Portal',
       icon: Building2,
-      badge: 'Live',
+      badge: null,
       badgeColor: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
     },
     {
       id: 'meta',
       label: 'Meta Ads & Leads',
       icon: Share2,
-      badge: 'Live',
+      badge: null,
       badgeColor: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
     },
     {

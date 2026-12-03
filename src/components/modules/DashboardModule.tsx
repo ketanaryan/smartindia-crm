@@ -37,12 +37,12 @@ export const DashboardModule: React.FC<DashboardModuleProps> = (props) => {
     projects,
     invoices,
     metaTokenDays,
-    reconnectMetaToken,
     setActiveTab,
     sendWhatsAppReminder,
     assignLead,
     employees,
-    attendance
+    attendance,
+    campaigns
   } = useCrm();
 
   const [dateRange, setDateRange] = useState<'Today' | 'This Week' | 'This Month' | 'Year-to-Date'>('This Month');
@@ -80,28 +80,40 @@ export const DashboardModule: React.FC<DashboardModuleProps> = (props) => {
   }
 
   // ── Super Admin Executive Dashboard ──
-  const rangeMultipliers = {
-    'Today':        { leadsOffset: 12,   wonOffset: 2,   invoiced: 340000,   collected: 290000,  growth: '+2.4%' },
-    'This Week':    { leadsOffset: 84,   wonOffset: 14,  invoiced: 1850000,  collected: 1420000, growth: '+5.8%' },
-    'This Month':   { leadsOffset: 312,  wonOffset: 68,  invoiced: 4825000,  collected: 3985000, growth: '+8.4%' },
-    'Year-to-Date': { leadsOffset: 1234, wonOffset: 175, invoiced: 18500000, collected: 16250000, growth: '+14.2%' },
-  };
+  const rangeStart = (() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    if (dateRange === 'This Week') d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    if (dateRange === 'This Month') d.setDate(1);
+    if (dateRange === 'Year-to-Date') d.setMonth(0, 1);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  })();
 
-  const currRange = rangeMultipliers[dateRange];
-  const totalLeadsCount = leads.length + currRange.leadsOffset;
-  const wonLeadsCount = leads.filter((l) => l.stage === 'Won').length + currRange.wonOffset;
-  const conversionRate = ((wonLeadsCount / totalLeadsCount) * 100).toFixed(1);
+  // Lead totals are all-time; billing and collections follow the selected range.
+  const totalLeadsCount = leads.length;
+  const wonLeadsCount = leads.filter((l) => l.stage === 'Won').length;
+  const conversionRate = ((wonLeadsCount / (totalLeadsCount || 1)) * 100).toFixed(1);
 
-  const totalInvoiced = invoices.reduce((acc, inv) => acc + inv.total, currRange.invoiced);
-  const totalCollected = invoices.reduce((acc, inv) => acc + inv.amountPaid, currRange.collected);
-  const realizationPercent = ((totalCollected / totalInvoiced) * 100).toFixed(1);
+  const totalInvoiced = invoices.filter((i) => i.date >= rangeStart).reduce((acc, inv) => acc + inv.total, 0);
+  const totalCollected = invoices
+    .flatMap((i) => i.paymentHistory)
+    .filter((p) => p.date >= rangeStart)
+    .reduce((acc, p) => acc + p.amount, 0);
+  const outstanding = invoices.reduce((acc, i) => acc + i.balanceDue, 0);
+  const metaLeads = leads.filter((l) => l.source === 'Meta Ads').length;
+  const adLeads = campaigns.reduce((acc, c) => acc + c.leads, 0);
+  const cpl = adLeads ? Math.round(campaigns.reduce((acc, c) => acc + c.spend, 0) / adLeads) : 0;
 
   const activeProjects = projects.filter((p) => p.status === 'Active');
   const delayedProjects = projects.filter((p) => p.health === 'Delayed');
 
   const presentCount = attendance.length;
   const totalStaff = employees.length;
-  const attendanceRate = Math.round((presentCount / totalStaff) * 100);
+  const attendanceRate = Math.round((presentCount / (totalStaff || 1)) * 100);
+  const overdue = invoices.filter((i) => i.status === 'Overdue');
+  const salesReps = employees.filter((e) => e.department.toLowerCase().includes('sales'));
+  const unassignedCount = leads.filter((l) => !l.assignedTo || l.assignedTo === 'Unassigned').length;
 
   const unassignedLead = leads.find((l) => !l.assignedTo || l.assignedTo === 'Unassigned');
 
@@ -115,7 +127,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = (props) => {
     action: React.ReactNode;
   }> = [];
 
-  if (!dismissedAlerts['meta'] && metaTokenDays <= 30) {
+  if (!dismissedAlerts['meta'] && metaTokenDays !== null && metaTokenDays <= 30) {
     activeAlerts.push({
       key: 'meta',
       accent: 'border-l-amber-500',
@@ -124,8 +136,8 @@ export const DashboardModule: React.FC<DashboardModuleProps> = (props) => {
       title: `Token expires in ${metaTokenDays}d`,
       description: 'OAuth renewal required to prevent dropped leads.',
       action: (
-        <button onClick={reconnectMetaToken} className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#0F172A] hover:text-amber-700 whitespace-nowrap">
-          Re-authenticate <ArrowUpRight className="h-3 w-3" strokeWidth={2} />
+        <button onClick={() => setActiveTab('meta')} className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#0F172A] hover:text-amber-700 whitespace-nowrap">
+          Open Meta <ArrowUpRight className="h-3 w-3" strokeWidth={2} />
         </button>
       ),
     });
@@ -137,33 +149,31 @@ export const DashboardModule: React.FC<DashboardModuleProps> = (props) => {
       accent: 'border-l-blue-600',
       icon: <Users className="h-3.5 w-3.5 text-blue-600 shrink-0" strokeWidth={2} />,
       label: 'Sales Inbound',
-      title: '1 Unassigned Lead',
-      description: `${unassignedLead.name} (${unassignedLead.company}) pending 30m+.`,
+      title: `${unassignedCount} Unassigned Lead${unassignedCount > 1 ? 's' : ''}`,
+      description: `${unassignedLead.name} (${unassignedLead.company}) has no owner yet.`,
       action: (
         <div className="flex items-center gap-1.5">
-          <button onClick={() => assignLead(unassignedLead.id, 'Ananya Roy')}
-            className="rounded-lg bg-[#0F172A] hover:bg-[#1E293B] text-white px-2.5 py-1 text-[11px] font-semibold transition-colors">
-            + Ananya
-          </button>
-          <button onClick={() => assignLead(unassignedLead.id, 'Rohan Mehta')}
-            className="rounded-lg bg-white hover:bg-slate-50 border border-[#E2E8F0] text-[#0F172A] px-2.5 py-1 text-[11px] font-semibold transition-colors">
-            + Rohan
-          </button>
+          {salesReps.slice(0, 2).map((rep) => (
+            <button key={rep.id} onClick={() => assignLead(unassignedLead.id, rep.name)}
+              className="rounded-lg bg-white hover:bg-slate-50 border border-[#E2E8F0] text-[#0F172A] px-2.5 py-1 text-[11px] font-semibold transition-colors">
+              + {rep.name.split(' ')[0]}
+            </button>
+          ))}
         </div>
       ),
     });
   }
 
-  if (!dismissedAlerts['invoice']) {
+  if (!dismissedAlerts['invoice'] && overdue.length > 0) {
     activeAlerts.push({
       key: 'invoice',
       accent: 'border-l-rose-500',
       icon: <AlertTriangle className="h-3.5 w-3.5 text-rose-600 shrink-0" strokeWidth={2} />,
-      label: 'Overdue · 7d Late',
-      title: '₹3.00L Pending',
-      description: 'Apex Finserve Ltd — Milestone 2 compliance settlement.',
+      label: 'Overdue',
+      title: `₹${(overdue.reduce((a, i) => a + i.balanceDue, 0) / 100000).toFixed(2)}L Pending`,
+      description: `${overdue[0].clientCompany}: ${overdue[0].invoiceNumber} was due ${overdue[0].dueDate}.`,
       action: (
-        <button onClick={() => sendWhatsAppReminder('inv_02')} className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-rose-700 hover:text-rose-900 whitespace-nowrap">
+        <button onClick={() => sendWhatsAppReminder(overdue[0].id)} className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-rose-700 hover:text-rose-900 whitespace-nowrap">
           WhatsApp Alert <ArrowUpRight className="h-3 w-3" strokeWidth={2} />
         </button>
       ),
@@ -176,8 +186,8 @@ export const DashboardModule: React.FC<DashboardModuleProps> = (props) => {
       accent: 'border-l-amber-500',
       icon: <Clock className="h-3.5 w-3.5 text-amber-600 shrink-0" strokeWidth={2} />,
       label: 'Project Health',
-      title: `${delayedProjects.length} Delayed Milestone`,
-      description: 'Apex Banking Compliance Portal — UAT & RBI Signoff pending.',
+      title: `${delayedProjects.length} Delayed Project${delayedProjects.length > 1 ? 's' : ''}`,
+      description: `${delayedProjects[0].title} (${delayedProjects[0].clientCompany}).`,
       action: (
         <button onClick={() => setActiveTab('projects')} className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#0F172A] hover:text-slate-700 whitespace-nowrap">
           View Blocker <ArrowUpRight className="h-3 w-3" strokeWidth={2} />
@@ -245,26 +255,20 @@ export const DashboardModule: React.FC<DashboardModuleProps> = (props) => {
         <div className="ent-card ent-card-hover p-5">
           <div className="flex items-center justify-between mb-3">
             <span className="section-label">Total Leads</span>
-            <span className="inline-flex items-center gap-0.5 rounded-[5px] bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
-              <ArrowUpRight className="h-3 w-3" strokeWidth={2.5} />+8.4%
-            </span>
           </div>
           <div className="flex items-baseline gap-1.5">
             <span className="metric-display text-[32px]">{totalLeadsCount.toLocaleString('en-IN')}</span>
-            <span className="text-[12px] text-zinc-400 font-medium">qualified</span>
+            <span className="text-[12px] text-zinc-400 font-medium">all time</span>
           </div>
           <div className="mt-3 pt-3 border-t border-zinc-100 flex items-center justify-between text-[11px] text-zinc-500">
-            <span>Meta: <strong className="text-zinc-800">68%</strong></span>
-            <span className="num-mono">CPL ₹495</span>
+            <span>Meta: <strong className="text-zinc-800">{Math.round((metaLeads / (totalLeadsCount || 1)) * 100)}%</strong></span>
+            <span className="num-mono">CPL ₹{cpl.toLocaleString('en-IN')}</span>
           </div>
         </div>
 
         <div className="ent-card ent-card-hover p-5">
           <div className="flex items-center justify-between mb-3">
             <span className="section-label">Conversion</span>
-            <span className="inline-flex items-center gap-0.5 rounded-[5px] bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
-              <ArrowUpRight className="h-3 w-3" strokeWidth={2.5} />+1.4%
-            </span>
           </div>
           <div className="flex items-baseline gap-1.5">
             <span className="metric-display text-[32px]">{conversionRate}%</span>
@@ -272,14 +276,14 @@ export const DashboardModule: React.FC<DashboardModuleProps> = (props) => {
           </div>
           <div className="mt-3 pt-3 border-t border-zinc-100 flex items-center justify-between text-[11px] text-zinc-500">
             <span>Won: <strong className="text-emerald-700 num-mono">{wonLeadsCount}</strong></span>
-            <span>Target: <span className="num-mono font-semibold text-zinc-800">15.0%</span></span>
+            <span>Open: <span className="num-mono font-semibold text-zinc-800">{leads.filter((l) => l.stage !== 'Won' && l.stage !== 'Lost').length}</span></span>
           </div>
         </div>
 
         <div className="ent-card ent-card-hover p-5">
           <div className="flex items-center justify-between mb-3">
             <span className="section-label">Cash Realization</span>
-            <span className="rounded-[5px] bg-zinc-100 border border-zinc-200 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-600">{realizationPercent}%</span>
+            <span className="rounded-[5px] bg-zinc-100 border border-zinc-200 px-1.5 py-0.5 text-[10px] font-semibold text-zinc-600">{dateRange}</span>
           </div>
           <div className="flex items-baseline gap-1.5">
             <span className="metric-display text-[32px]">₹{(totalCollected / 100000).toFixed(2)}L</span>
@@ -287,7 +291,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = (props) => {
           </div>
           <div className="mt-3 pt-3 border-t border-zinc-100 flex items-center justify-between text-[11px] text-zinc-500">
             <span>Invoiced: <span className="num-mono font-semibold text-zinc-800">₹{(totalInvoiced / 100000).toFixed(2)}L</span></span>
-            <span>Due: <span className="num-mono font-semibold text-rose-600">₹{((totalInvoiced - totalCollected) / 100000).toFixed(2)}L</span></span>
+            <span>Due: <span className="num-mono font-semibold text-rose-600">₹{(outstanding / 100000).toFixed(2)}L</span></span>
           </div>
         </div>
 
@@ -367,38 +371,30 @@ export const DashboardModule: React.FC<DashboardModuleProps> = (props) => {
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <UserCheck className="h-3.5 w-3.5 text-zinc-600" strokeWidth={1.75} />
-              <h3 className="text-[12.5px] font-semibold text-zinc-900">Sales Quota Board</h3>
+              <h3 className="text-[12.5px] font-semibold text-zinc-900">Sales Performance</h3>
             </div>
             <button onClick={() => setActiveTab('leads')} className="flex items-center gap-1 text-[11.5px] font-semibold text-zinc-700 hover:text-zinc-950">
               Pipeline <ChevronRight className="h-3.5 w-3.5" strokeWidth={2} />
             </button>
           </div>
           <div className="space-y-2">
-            {[
-              { name: 'Ananya Roy',   role: 'VP Sales',         achieved: 1850000, target: 2000000, deals: 6, avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=80&auto=format&fit=crop' },
-              { name: 'Rohan Mehta',  role: 'Sr. Account Exec', achieved: 1220000, target: 1500000, deals: 4, avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=80&auto=format&fit=crop' },
-              { name: 'Kavita Patel', role: 'Key Accounts',     achieved: 750000,  target: 1000000, deals: 2, avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=80&auto=format&fit=crop' },
-            ].map((rep, idx) => {
-              const q = Math.round((rep.achieved / rep.target) * 100);
+            {salesReps.length === 0 && <p className="text-[11.5px] text-zinc-500">No sales staff yet.</p>}
+            {salesReps.map((rep) => {
+              const mine = leads.filter((l) => l.assignedTo === rep.name);
+              const won = mine.filter((l) => l.stage === 'Won');
+              const open = mine.filter((l) => l.stage !== 'Won' && l.stage !== 'Lost');
               return (
-                <div key={idx} className="p-3 rounded-[8px] border border-zinc-100 bg-zinc-50 flex items-center justify-between gap-3">
+                <div key={rep.id} className="p-3 rounded-[8px] border border-zinc-100 bg-zinc-50 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <Avatar src={rep.avatar} name={rep.name} className="h-8 w-8 text-[11px]" />
                     <div className="min-w-0">
                       <p className="text-[12px] font-semibold text-zinc-900 truncate">{rep.name}</p>
-                      <p className="text-[10.5px] text-zinc-500">{rep.deals} deals closed</p>
+                      <p className="text-[10.5px] text-zinc-500">{won.length} won · {open.length} open</p>
                     </div>
                   </div>
-                  <div className="shrink-0 text-right">
-                    <span className="num-mono text-[12px] font-semibold text-zinc-900">₹{(rep.achieved / 100000).toFixed(1)}L</span>
-                    <div className="flex items-center gap-1.5 mt-1 justify-end">
-                      <div className="w-20 h-1.5 rounded-full bg-zinc-200 overflow-hidden">
-                        <div style={{ width: `${Math.min(100, q)}%` }}
-                          className={`h-full rounded-full ${q >= 90 ? 'bg-emerald-600' : 'bg-zinc-900'}`} />
-                      </div>
-                      <span className="num-mono text-[10px] text-zinc-500">{q}%</span>
-                    </div>
-                  </div>
+                  <span className="num-mono text-[12px] font-semibold text-zinc-900 shrink-0">
+                    ₹{(won.reduce((a, l) => a + l.dealValue, 0) / 100000).toFixed(1)}L
+                  </span>
                 </div>
               );
             })}

@@ -1,11 +1,17 @@
+import { Role } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { jsonSuccess, jsonError, requireAuth, handleAuthError } from '@/lib/auth-guard';
 
+function visibleTo(user: { id: string; role: Role }) {
+  return user.role === Role.CLIENT ? { userId: user.id } : { OR: [{ userId: null }, { userId: user.id }] };
+}
+
 export async function GET() {
   try {
-    await requireAuth();
+    const user = await requireAuth();
     const notifications = await prisma.notification.findMany({
+      where: visibleTo(user),
       orderBy: { createdAt: 'desc' },
       take: 20
     });
@@ -29,18 +35,19 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   try {
-    await requireAuth();
+    const user = await requireAuth();
     const body = await request.json();
     if (body.clearAll) {
       await prisma.notification.updateMany({
+        where: visibleTo(user),
         data: { read: true }
       });
       return jsonSuccess({ cleared: true });
     }
 
     if (body.id) {
-      await prisma.notification.update({
-        where: { id: body.id },
+      await prisma.notification.updateMany({
+        where: { id: body.id, ...visibleTo(user) },
         data: { read: true }
       });
       return jsonSuccess({ marked: true });
@@ -48,6 +55,6 @@ export async function PATCH(request: Request) {
 
     return jsonError('Invalid notification update request', 400);
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }

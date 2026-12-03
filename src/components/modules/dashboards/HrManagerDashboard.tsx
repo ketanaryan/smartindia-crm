@@ -253,15 +253,14 @@ export const HrManagerDashboard: React.FC<HrManagerDashboardProps> = ({
               <Briefcase className="h-4 w-4 text-slate-700" />
               <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Staff Distribution</h3>
             </div>
-            <span className="text-[10px] font-mono text-slate-500">6 Roles</span>
+            <span className="text-[10px] font-mono text-slate-500">{employees.length} People</span>
           </div>
 
           <div className="space-y-3">
-            {[
-              { dept: 'Engineering', count: 3, percent: 50 },
-              { dept: 'Sales & Growth', count: 2, percent: 33 },
-              { dept: 'Operations & Delivery', count: 1, percent: 17 }
-            ].map((d) => (
+            {[...new Set(employees.map((e) => e.department))].map((dept) => {
+              const count = employees.filter((e) => e.department === dept).length;
+              return { dept, count, percent: Math.round((count / employees.length) * 100) };
+            }).map((d) => (
               <div key={d.dept} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
                 <div className="flex justify-between text-xs font-bold text-slate-900">
                   <span>{d.dept}</span>

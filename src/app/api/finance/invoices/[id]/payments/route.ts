@@ -1,15 +1,16 @@
+import { Role } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { jsonSuccess, jsonError, getCurrentUser } from '@/lib/auth-guard';
+import { jsonSuccess, jsonError, requireRole, handleAuthError } from '@/lib/auth-guard';
 
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireRole([Role.ADMIN, Role.FINANCE]);
     const { id } = await params;
     const body = await request.json();
-    const user = await getCurrentUser();
 
     const paymentAmount = Number(body.amount);
     if (!paymentAmount || paymentAmount <= 0) {
@@ -22,6 +23,10 @@ export async function POST(
     });
 
     if (!invoice) return jsonError('Invoice not found', 404);
+
+    if (paymentAmount > invoice.balanceDue + 0.01) {
+      return jsonError('Payment exceeds the outstanding balance.', 400);
+    }
 
     const newAmountPaid = invoice.amountPaid + paymentAmount;
     const newBalanceDue = Math.max(0, invoice.total - newAmountPaid);
@@ -87,11 +92,10 @@ export async function POST(
       });
 
       return { payment, invoice: updatedInvoice };
-    });
+    }, { isolationLevel: 'Serializable' });
 
     return jsonSuccess(result, 201);
   } catch (error: any) {
-    console.error('Error recording payment:', error);
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }

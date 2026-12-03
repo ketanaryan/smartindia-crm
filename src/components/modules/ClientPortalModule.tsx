@@ -30,43 +30,17 @@ export const ClientPortalModule: React.FC = () => {
     currentRole
   } = useCrm();
 
-  const [selectedClientId, setSelectedClientId] = useState<string>(clients[0]?.id || 'cli_01');
-  const [activeSubTab, setActiveSubTab] = useState<'deliverables' | 'invoices' | 'vault' | 'chat'>('deliverables');
+  const [selectedClientId, setSelectedClientId] = useState<string>('');
+  const [activeSubTab, setActiveSubTab] = useState<'deliverables' | 'invoices' | 'chat'>('deliverables');
   const [chatInput, setChatInput] = useState('');
 
-  // Dynamically resolve client account for logged-in client user or active selection
-  const userMatchedClient = clients.find((c) => {
-    if ((currentUser as any)?.clientId && c.id === (currentUser as any).clientId) return true;
-    if (currentUser?.email && c.email && c.email.toLowerCase() === currentUser.email.toLowerCase()) return true;
-    if (currentUser?.name && c.clientSpoc && c.clientSpoc.toLowerCase().includes(currentUser.name.toLowerCase().split(' ')[0])) return true;
-    if (currentUser?.email && currentUser.email.toLowerCase().includes('singhania') && c.companyName.toLowerCase().includes('singhania')) return true;
-    return false;
-  }) || clients.find(c => c.companyName.toLowerCase().includes('singhania'));
+  // The API only returns a client user's own account; staff can pick which one to preview.
+  const currentClient = clients.find((c) => c.id === selectedClientId) || clients[0];
 
-  const currentClient = (currentRole === 'Client' && userMatchedClient)
-    ? userMatchedClient
-    : (clients.find((c) => c.id === selectedClientId) || userMatchedClient || clients[0]);
-
-  const clientProjects = projects.filter(
-    (p) => (currentClient?.id && (p as any).clientId === currentClient.id) ||
-           (currentClient?.companyName && p.clientCompany.toLowerCase().includes(currentClient.companyName.toLowerCase().slice(0, 8))) ||
-           (currentClient?.companyName && currentClient.companyName.toLowerCase().includes(p.clientCompany.toLowerCase().slice(0, 8))) ||
-           (currentClient?.companyName.toLowerCase().includes('singhania') && (p.clientCompany.toLowerCase().includes('singhania') || p.title.toLowerCase().includes('fleet')))
-  );
-  const activeProject = clientProjects[0] || projects.find(p => p.clientCompany.toLowerCase().includes('singhania')) || projects[0];
-
-  const clientInvoices = invoices.filter(
-    (i) => (currentClient?.companyName && i.clientCompany.toLowerCase().includes(currentClient.companyName.toLowerCase().slice(0, 8))) ||
-           (currentClient?.companyName && currentClient.companyName.toLowerCase().includes(i.clientCompany.toLowerCase().slice(0, 8))) ||
-           (currentClient?.companyName.toLowerCase().includes('singhania') && i.clientCompany.toLowerCase().includes('singhania'))
-  );
-
-  const directClientMessages = chatMessages.filter(
-    (m) => m.channel === 'client' && (!m.projectId || m.projectId === activeProject?.id || m.projectId === 'proj_01' || (activeProject && (m.projectId === (activeProject as any).id)))
-  );
-  const clientMessages = directClientMessages.length > 0
-    ? directClientMessages
-    : chatMessages.filter((m) => m.channel === 'client');
+  const clientProjects = projects.filter((p) => p.clientCompany === currentClient?.companyName);
+  const activeProject = clientProjects[0];
+  const clientInvoices = invoices.filter((i) => i.clientCompany === currentClient?.companyName);
+  const clientMessages = chatMessages.filter((m) => m.channel === 'client' && m.projectId === activeProject?.id);
 
   const handleSendChat = (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,6 +48,16 @@ export const ClientPortalModule: React.FC = () => {
     sendMessage('client', chatInput.trim(), activeProject?.id);
     setChatInput('');
   };
+
+  if (!currentClient) {
+    return (
+      <div className="ent-card p-8 text-center text-xs text-slate-500">
+        {currentRole === 'Client'
+          ? 'Your account is not linked to a client record yet. Please contact your account manager.'
+          : 'No clients yet. Convert a won lead or onboard a client first.'}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -105,7 +89,7 @@ export const ClientPortalModule: React.FC = () => {
             {/* Account Switcher for Internal Staff Demo/Testing Only */}
             {currentRole !== 'Client' && (
               <select
-                value={selectedClientId}
+                value={currentClient.id}
                 onChange={(e) => setSelectedClientId(e.target.value)}
                 className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-hidden"
                 title="Switch Client Account Preview"
@@ -135,7 +119,7 @@ export const ClientPortalModule: React.FC = () => {
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Contract Value</span>
             <p className="num-mono text-lg font-extrabold text-slate-900 mt-0.5">
-              ₹{((currentClient?.totalContractValue || activeProject.budget) / 100000).toFixed(2)}L
+              ₹{((currentClient.totalContractValue) / 100000).toFixed(2)}L
             </p>
           </div>
           <div>
@@ -153,7 +137,7 @@ export const ClientPortalModule: React.FC = () => {
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Account Manager</span>
             <p className="text-xs font-bold text-slate-800 mt-1">
-              {currentClient?.accountManager || 'Ananya Roy'}
+              {currentClient.accountManager || 'Not assigned'}
             </p>
           </div>
         </div>
@@ -164,7 +148,6 @@ export const ClientPortalModule: React.FC = () => {
         {[
           { key: 'deliverables', label: 'Active Milestones & Deliverables', count: activeProject?.milestones.length || 0 },
           { key: 'invoices', label: 'Tax Invoices & Billing', count: clientInvoices.length },
-          { key: 'vault', label: 'Document Vault & Specs', count: 3 },
           { key: 'chat', label: 'Direct Project Messenger', count: clientMessages.length }
         ].map((tab) => (
           <button
@@ -191,7 +174,7 @@ export const ClientPortalModule: React.FC = () => {
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
-                  Project: {activeProject?.title}
+                  {activeProject ? `Project: ${activeProject.title}` : 'No project yet'}
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Target Handover: <strong className="font-mono text-slate-800">{activeProject?.targetDate}</strong> • Health: <span className="font-semibold text-emerald-700">{activeProject?.health}</span>
@@ -234,7 +217,7 @@ export const ClientPortalModule: React.FC = () => {
                   <div className="flex items-center gap-2 self-end sm:self-auto">
                     {milestone.status === 'In Progress' && (
                       <button
-                        onClick={() => approveClientMilestone(activeProject.id, milestone.id)}
+                        onClick={() => approveClientMilestone(activeProject!.id, milestone.id)}
                         className="flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition-colors"
                         title="Sign off on this deliverable"
                       >
@@ -337,53 +320,6 @@ export const ClientPortalModule: React.FC = () => {
         </div>
       )}
 
-      {/* View 3: Document Vault & Specs */}
-      {activeSubTab === 'vault' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {[
-            {
-              title: 'Master Service Agreement (MSA)',
-              desc: 'Official executed contract and SLA guarantees',
-              size: '1.8 MB',
-              type: 'PDF'
-            },
-            {
-              title: 'Technical Scope & Architecture Blueprint',
-              desc: 'Database schema, API contracts & user stories',
-              size: '4.2 MB',
-              type: 'PDF'
-            },
-            {
-              title: 'Security Audit & Compliance Certificate',
-              desc: 'VAPT and data privacy sign-off',
-              size: '850 KB',
-              type: 'PDF'
-            }
-          ].map((doc, idx) => (
-            <div key={idx} className="ent-card p-5 flex flex-col justify-between space-y-3">
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-mono font-bold text-slate-700">
-                    {doc.type} • {doc.size}
-                  </span>
-                  <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                </div>
-                <h4 className="text-xs font-bold text-slate-900 pt-1">{doc.title}</h4>
-                <p className="text-[11px] text-slate-500">{doc.desc}</p>
-              </div>
-
-              <button
-                onClick={() => alert(`Downloading ${doc.title} from MinIO S3 Vault...`)}
-                className="w-full flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 py-2 text-xs font-semibold text-slate-800 transition-colors"
-              >
-                <Download className="h-3.5 w-3.5 text-slate-500" />
-                <span>Download Document</span>
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-
       {/* View 4: Direct Project Messenger */}
       {activeSubTab === 'chat' && (
         <div className="ent-card p-5 space-y-4">
@@ -404,7 +340,7 @@ export const ClientPortalModule: React.FC = () => {
               <div
                 key={msg.id}
                 className={`flex gap-3 text-xs ${
-                  msg.senderName.includes(currentClient?.clientSpoc || 'Client')
+                  msg.senderName === currentUser.name
                     ? 'flex-row-reverse text-right'
                     : 'text-left'
                 }`}
@@ -416,7 +352,7 @@ export const ClientPortalModule: React.FC = () => {
                 />
                 <div
                   className={`rounded-xl p-3 max-w-[80%] ${
-                    msg.senderName.includes(currentClient?.clientSpoc || 'Client')
+                    msg.senderName === currentUser.name
                       ? 'bg-slate-900 text-white'
                       : 'bg-slate-100 text-slate-900 border border-slate-200'
                   }`}
@@ -442,6 +378,7 @@ export const ClientPortalModule: React.FC = () => {
             />
             <button
               type="submit"
+              disabled={!activeProject}
               className="flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors"
             >
               <Send className="h-3.5 w-3.5" />

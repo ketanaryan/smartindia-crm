@@ -13,12 +13,22 @@ export interface SessionPayload {
   exp: number;
 }
 
+const PLACEHOLDER_SECRETS = [
+  'your-production-nextauth-secret-min-32-chars',
+  'smartindia_dev_fallback_secret_change_in_coolify',
+  'smartindia_super_secure_jwt_secret_key_2026_production',
+];
+
 function getSecret(): string {
-  return (
-    process.env.NEXTAUTH_SECRET ||
-    process.env.AUTH_SECRET ||
-    'smartindia_dev_fallback_secret_change_in_coolify'
-  );
+  const secret = process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET;
+  if (process.env.NODE_ENV === 'production') {
+    // Fail closed: a guessable secret would let anyone forge an admin session.
+    if (!secret || secret.length < 32 || PLACEHOLDER_SECRETS.includes(secret)) {
+      throw new Error('NEXTAUTH_SECRET must be set to a unique random value of at least 32 characters');
+    }
+    return secret;
+  }
+  return secret || 'local-development-only-secret';
 }
 
 export function signSessionToken(

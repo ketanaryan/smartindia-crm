@@ -1,14 +1,16 @@
+import { Role } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { jsonSuccess, jsonError, getCurrentUser } from '@/lib/auth-guard';
+import { nextInvoiceNumber } from '@/lib/numbering';
+import { jsonSuccess, jsonError, requireRole, handleAuthError } from '@/lib/auth-guard';
 
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const user = await requireRole([Role.ADMIN, Role.SALES]);
     const { id } = await params;
-    const user = await getCurrentUser();
 
     // 1. Fetch Lead
     const lead = await prisma.lead.findUnique({
@@ -24,7 +26,12 @@ export async function POST(
       return jsonError('Lead has already been converted to an active Client & Project', 400);
     }
 
-    const contractValue = lead.dealValue > 0 ? lead.dealValue : 1200000;
+    if (lead.dealValue <= 0) {
+      return jsonError('Set the deal value on this lead before converting it.', 400);
+    }
+    if (!lead.email) return jsonError('Add an email address to this lead before converting it.', 400);
+
+    const contractValue = lead.dealValue;
     const advanceAmount = Math.round(contractValue * 0.4); // 40% Advance
     const gstRate = 18;
     const gstAmount = Math.round((advanceAmount * gstRate) / 100);
@@ -44,11 +51,11 @@ export async function POST(
             clientSpoc: lead.name,
             email: lead.email,
             phone: lead.phone,
-            gstin: '27AABCT' + Math.floor(1000 + Math.random() * 9000) + 'A1Z' + Math.floor(1 + Math.random() * 9),
-            address: 'Corporate Headquarters, Commercial District, Mumbai, MH',
+            gstin: 'PENDING',
+            address: 'To be updated',
             industry: 'Technology & Enterprise',
             portalAccessEnabled: true,
-            accountManager: lead.assignedToName || user?.name || 'Ananya Roy',
+            accountManager: lead.assignedToName && lead.assignedToName !== 'Unassigned' ? lead.assignedToName : user.name,
             totalContractValue: contractValue,
             activeProjectsCount: 1,
             status: 'Active',
@@ -77,7 +84,7 @@ export async function POST(
           clientCompany: lead.company,
           clientEmail: lead.email,
           clientPhone: lead.phone,
-          techStack: ['Next.js 15', 'Node.js', 'PostgreSQL', 'Socket.io', 'Redis'],
+          techStack: [],
           budget: contractValue,
           invoicedAmount: advanceAmount,
           paidAmount: 0,
@@ -92,7 +99,7 @@ export async function POST(
           milestones: {
             create: [
               {
-                title: 'Phase 1: Architecture Blueprint, S3 Vault & Kickoff',
+                title: 'Phase 1: Architecture Blueprint & Kickoff',
                 amount: advanceAmount,
                 status: 'In Progress',
                 dueDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
@@ -117,22 +124,12 @@ export async function POST(
           tasks: {
             create: [
               {
-                title: 'Client technical onboarding session & architecture spec sign-off',
-                priority: 'Urgent',
-                status: 'In Progress',
-                deadline: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-                estimatedHours: 16,
-                actualHours: 4,
-                assignedToName: 'Amitav Ghosh'
-              },
-              {
-                title: 'Configure automated CI/CD pipeline and Docker container bridge',
+                title: 'Client onboarding session and requirement sign-off',
                 priority: 'High',
                 status: 'Pending',
-                deadline: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-                estimatedHours: 24,
-                actualHours: 0,
-                assignedToName: 'Sameer Sheikh'
+                deadline: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+                estimatedHours: 8,
+                assignedToName: 'Unassigned'
               }
             ]
           }
@@ -140,7 +137,7 @@ export async function POST(
       });
 
       // c. Create Advance 40% Tax Invoice
-      const invNum = `SMART/2026-27/${Math.floor(100 + Math.random() * 900)}`;
+      const invNum = await nextInvoiceNumber(tx);
       const invoice = await tx.invoice.create({
         data: {
           invoiceNumber: invNum,
@@ -230,7 +227,6 @@ export async function POST(
 
     return jsonSuccess(result, 201);
   } catch (error: any) {
-    console.error('Error converting lead to project:', error);
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }

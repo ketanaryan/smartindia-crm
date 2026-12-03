@@ -7,7 +7,7 @@ export const NewLeadModal: React.FC<{ isOpen: boolean; onClose: () => void }> = 
   isOpen,
   onClose
 }) => {
-  const { addNewLead } = useCrm();
+  const { addNewLead, employees } = useCrm();
 
   const [name, setName] = useState('');
   const [company, setCompany] = useState('');
@@ -16,7 +16,8 @@ export const NewLeadModal: React.FC<{ isOpen: boolean; onClose: () => void }> = 
   const [dealValue, setDealValue] = useState('');
   const [source, setSource] = useState<'Meta Ads' | 'Instagram Direct' | 'Website Form' | 'Referral'>('Meta Ads');
   const [requirements, setRequirements] = useState('');
-  const [assignedTo, setAssignedTo] = useState('Ananya Roy');
+  const [assignedTo, setAssignedTo] = useState('Unassigned');
+  const salesReps = employees.filter((e) => e.department.toLowerCase().includes('sales'));
 
   if (!isOpen) return null;
 
@@ -29,15 +30,12 @@ export const NewLeadModal: React.FC<{ isOpen: boolean; onClose: () => void }> = 
       company,
       email,
       phone,
-      dealValue: Number(dealValue) || 250000,
+      dealValue: Number(dealValue) || 0,
       source,
-      requirements: requirements || 'Custom enterprise software requirements.',
+      requirements: requirements || 'General inquiry',
       stage: 'New Lead',
       assignedTo,
-      assignedAvatar:
-        assignedTo === 'Ananya Roy'
-          ? 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&auto=format&fit=crop&q=80'
-          : 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80'
+      assignedAvatar: ''
     });
 
     onClose();
@@ -156,9 +154,10 @@ export const NewLeadModal: React.FC<{ isOpen: boolean; onClose: () => void }> = 
               onChange={(e) => setAssignedTo(e.target.value)}
               className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-slate-900 focus:outline-none focus:border-slate-400"
             >
-              <option value="Ananya Roy">Ananya Roy (VP Enterprise Sales)</option>
-              <option value="Rohan Mehta">Rohan Mehta (Senior Account Exec)</option>
-              <option value="Kavita Patel">Kavita Patel (Key Accounts)</option>
+              <option value="Unassigned">Unassigned</option>
+              {salesReps.map((rep) => (
+                <option key={rep.id} value={rep.name}>{rep.name} ({rep.designation})</option>
+              ))}
             </select>
           </div>
 

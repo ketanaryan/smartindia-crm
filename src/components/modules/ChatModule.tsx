@@ -4,7 +4,6 @@ import {
   Lock, 
   Globe, 
   Send, 
-  Paperclip, 
   ShieldCheck, 
   FileText, 
   CheckCheck,
@@ -26,43 +25,21 @@ export const ChatModule: React.FC = () => {
 
   const [activeChannel, setActiveChannel] = useState<'internal' | 'client'>('internal');
   const [inputText, setInputText] = useState('');
-  const [showAttachmentMenu, setShowAttachmentMenu] = useState(false);
-  const [selectedAttachment, setSelectedAttachment] = useState<{
-    name: string;
-    size: string;
-    type: 'pdf' | 'image' | 'code';
-    url: string;
-  } | null>(null);
-
-  const sampleAttachments = [
-    { name: 'Architecture_System_Design_v2.pdf', size: '2.4 MB', type: 'pdf' as const, url: '#' },
-    { name: 'API_Contract_OpenAPI_v3.json', size: '480 KB', type: 'code' as const, url: '#' },
-    { name: 'Deployment_Coolify_Cluster_Screenshot.png', size: '1.2 MB', type: 'image' as const, url: '#' }
-  ];
-
   const isClient = currentRole === 'Client';
   const effectiveChannel: 'internal' | 'client' = isClient ? 'client' : activeChannel;
 
-  const visibleProjects = isClient 
-    ? projects.filter((p) => p.clientCompany.toLowerCase().includes('singhania') || p.clientName.toLowerCase().includes('singhania'))
-    : projects;
+  const selectedProject = projects.find((p) => p.id === selectedProjectId) || projects[0];
 
-  const selectedProject = visibleProjects.find((p) => p.id === selectedProjectId) || visibleProjects[0] || projects[0];
-
-  const projectMessages = chatMessages.filter(
-    (m) => m.channel === effectiveChannel && (!m.projectId || m.projectId === selectedProject?.id)
+  const filteredMessages = chatMessages.filter(
+    (m) => m.channel === effectiveChannel && m.projectId === selectedProject?.id
   );
-  const filteredMessages = projectMessages.length > 0
-    ? projectMessages
-    : chatMessages.filter((m) => m.channel === effectiveChannel);
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
     if (!inputText.trim()) return;
-    sendMessage(effectiveChannel, inputText.trim(), selectedProject?.id, selectedAttachment || undefined);
+    if (!selectedProject) return;
+    sendMessage(effectiveChannel, inputText.trim(), selectedProject.id);
     setInputText('');
-    setSelectedAttachment(null);
-    setShowAttachmentMenu(false);
   };
 
   return (
@@ -72,9 +49,9 @@ export const ChatModule: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">Dual-Channel In-App Communication</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">Project Communication</h1>
             <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700 border border-slate-200">
-              Socket.io Encrypted
+              Staff & client threads
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -91,7 +68,7 @@ export const ChatModule: React.FC = () => {
             </span>
           ) : (
             <select
-              value={selectedProjectId}
+              value={selectedProject?.id || ''}
               onChange={(e) => setSelectedProjectId(e.target.value)}
               className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-800 shadow-xs focus:outline-none focus:border-slate-400"
             >
@@ -161,9 +138,9 @@ export const ChatModule: React.FC = () => {
           {/* Security Notice Banner */}
           <div className="mx-auto max-w-lg rounded-lg border border-slate-200 bg-white p-2.5 text-center text-[11px] text-slate-600 shadow-xs">
             {effectiveChannel === 'internal'
-              ? '🔒 Encrypted room: Messages in this channel are never exposed to external clients.'
+              ? '🔒 Internal room: clients cannot see messages in this channel.'
               : isClient
-              ? `🌐 Secure Channel: Direct communication line with your dedicated project team.`
+              ? `🌐 Direct line to your project team.`
               : `🌐 Client Channel: Messages and deliverables are visible to ${selectedProject?.clientName}.`}
           </div>
 
@@ -210,7 +187,7 @@ export const ChatModule: React.FC = () => {
                           <div className="flex-1 min-w-0">
                             <p className="font-semibold truncate text-[11px]">{msg.attachment.name}</p>
                             <p className={`text-[9px] ${isMe ? 'text-slate-400' : 'text-slate-500'}`}>
-                              {msg.attachment.size} • MinIO S3 Verified
+                              {msg.attachment.size}
                             </p>
                           </div>
                         </div>
@@ -224,64 +201,9 @@ export const ChatModule: React.FC = () => {
 
         </div>
 
-        {/* Attachment preview pill if selected */}
-        {selectedAttachment && (
-          <div className="px-4 py-2 bg-slate-100 border-t border-slate-200 flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2 text-slate-800">
-              <FileText className="h-4 w-4 text-slate-600" />
-              <span className="font-semibold">{selectedAttachment.name}</span>
-              <span className="text-slate-500 font-mono text-[10px]">({selectedAttachment.size})</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSelectedAttachment(null)}
-              className="text-slate-400 hover:text-rose-600 text-[11px] font-bold"
-            >
-              Remove
-            </button>
-          </div>
-        )}
-
         {/* Message Input Box */}
         <form onSubmit={handleSend} className="relative p-3 sm:p-4 border-t border-slate-200 bg-white flex items-center gap-2.5">
           
-          {/* Attachment Selector Popover */}
-          {showAttachmentMenu && (
-            <div className="absolute bottom-16 left-4 z-30 w-72 rounded-xl border border-slate-200 bg-white p-2 shadow-xl space-y-1">
-              <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Attach Deliverable (MinIO S3)</p>
-              {sampleAttachments.map((att, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => {
-                    setSelectedAttachment(att);
-                    setShowAttachmentMenu(false);
-                  }}
-                  className="w-full text-left p-2 rounded-lg hover:bg-slate-50 flex items-center gap-2 text-xs transition-colors"
-                >
-                  <FileText className="h-4 w-4 text-slate-500" />
-                  <div className="truncate flex-1">
-                    <p className="font-semibold text-slate-900 truncate text-[11px]">{att.name}</p>
-                    <p className="text-[9px] text-slate-400">{att.size}</p>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setShowAttachmentMenu(!showAttachmentMenu)}
-            className={`rounded-lg p-2 transition-colors ${
-              showAttachmentMenu || selectedAttachment
-                ? 'bg-slate-100 text-slate-900'
-                : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
-            }`}
-            title="Attach Deliverable File"
-          >
-            <Paperclip className="h-4 w-4" />
-          </button>
-
           <input
             type="text"
             placeholder={

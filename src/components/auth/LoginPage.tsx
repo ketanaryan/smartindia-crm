@@ -1,41 +1,11 @@
 'use client';
 
 import React, { useState } from 'react';
-import { 
-  Layers, 
-  Lock, 
-  Mail, 
-  Eye, 
-  EyeOff, 
-  ShieldCheck, 
-  ArrowRight, 
-  Loader2, 
-  Building2, 
-  Users2, 
-  Briefcase, 
-  Code2, 
-  HeartHandshake, 
-  ReceiptIndianRupee,
-  Info
-} from 'lucide-react';
-import { UserRole } from '../../types';
+import { Layers, Lock, Mail, Eye, EyeOff, ShieldCheck, ArrowRight, Loader2, Info } from 'lucide-react';
 
 interface LoginPageProps {
   onLoginSuccess: (user: any) => void;
 }
-
-interface DemoAccount {
-  role: UserRole;
-  title: string;
-  email: string;
-  pass: string;
-  department: string;
-  icon: React.ComponentType<{ className?: string }>;
-}
-
-const SHOW_DEMO_LOGIN =
-  process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === 'true' ||
-  process.env.NODE_ENV !== 'production';
 
 export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
   const [email, setEmail] = useState('');
@@ -46,69 +16,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [forgotNotice, setForgotNotice] = useState(false);
 
-  const demoAccounts: DemoAccount[] = [
-    {
-      role: 'Super Admin',
-      title: 'Managing Director & Super Admin',
-      email: 'admin@crm.local',
-      pass: 'Admin@123',
-      department: 'Executive HQ',
-      icon: ShieldCheck,
-    },
-    {
-      role: 'Sales Lead',
-      title: 'VP Enterprise Sales',
-      email: 'ananya@smartindia.internal',
-      pass: 'Password@123',
-      department: 'Enterprise Sales',
-      icon: Users2,
-    },
-    {
-      role: 'Project Manager',
-      title: 'Lead Technical PM',
-      email: 'sameer@smartindia.internal',
-      pass: 'Password@123',
-      department: 'Product Delivery',
-      icon: Briefcase,
-    },
-    {
-      role: 'Developer',
-      title: 'Principal Backend Engineer',
-      email: 'amitav@smartindia.internal',
-      pass: 'Password@123',
-      department: 'Engineering',
-      icon: Code2,
-    },
-    {
-      role: 'HR Manager',
-      title: 'Head of People & Culture',
-      email: 'nidhi@smartindia.internal',
-      pass: 'Password@123',
-      department: 'People & Culture',
-      icon: HeartHandshake,
-    },
-    {
-      role: 'Finance Officer',
-      title: 'Chief Financial Controller',
-      email: 'kavita@smartindia.internal',
-      pass: 'Password@123',
-      department: 'Finance & Accounts',
-      icon: ReceiptIndianRupee,
-    },
-    {
-      role: 'Client',
-      title: 'External Client Portal',
-      email: 'rajesh@singhanialogistics.com',
-      pass: 'Client@123',
-      department: 'Singhania Logistics',
-      icon: Building2,
-    },
-  ];
-
-  const handleLogin = async (e?: React.FormEvent, customEmail?: string, customPass?: string) => {
+  const handleLogin = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    const loginEmail = customEmail || email;
-    const loginPass = customPass || password;
+    const loginEmail = email;
+    const loginPass = password;
 
     if (!loginEmail || !loginPass) {
       setErrorMessage('Please enter both work email and password.');
@@ -144,12 +55,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const handleSelectDemo = (acc: DemoAccount) => {
-    setEmail(acc.email);
-    setPassword(acc.pass);
-    handleLogin(undefined, acc.email, acc.pass);
   };
 
   return (
@@ -196,8 +101,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
             <div className="rounded-lg bg-slate-50 border border-[#E2E8F0] p-3 text-xs text-[#475569] flex items-start gap-2">
               <Info className="h-4 w-4 text-[#0F172A] shrink-0 mt-0.5" />
               <span>
-                Password resets are managed by your workspace administrator. Contact{' '}
-                <strong className="text-[#0F172A]">it-admin@smartindia.store</strong> or your HR/Super Admin to issue a temporary reset.
+                Password resets are managed by your workspace administrator. Contact
+                your HR or Super Admin to issue a temporary reset.
               </span>
             </div>
           )}
@@ -289,55 +194,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
               )}
             </button>
           </form>
-
-          {/* Quick 1-Click Role Login Selector (Gated to Non-Production / Demo Mode) */}
-          {SHOW_DEMO_LOGIN && (
-            <div className="pt-4 border-t border-slate-100">
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
-                  1-Click Instant Role Sign-in (Demo Mode)
-                </span>
-                <span className="text-[10px] text-emerald-700 font-semibold bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
-                  Sandbox
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {demoAccounts.map((acc) => {
-                  const Icon = acc.icon;
-                  const isClientCard = acc.role === 'Client';
-                  return (
-                    <button
-                      key={acc.role}
-                      type="button"
-                      onClick={() => handleSelectDemo(acc)}
-                      disabled={isLoading}
-                      className={`flex items-center gap-2.5 p-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-slate-100/90 text-left transition-all hover:border-slate-300 group disabled:opacity-50 ${
-                        isClientCard ? 'sm:col-span-2 bg-emerald-50/40 border-emerald-200/80 hover:bg-emerald-50/80' : ''
-                      }`}
-                    >
-                      <div className="flex h-7 w-7 items-center justify-center rounded-md bg-white border border-[#E2E8F0] shrink-0 group-hover:scale-105 transition-transform">
-                        <Icon className="h-3.5 w-3.5 text-[#0F172A]" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11.5px] font-semibold text-[#0F172A] truncate">
-                            {isClientCard ? 'External Client Portal — Singhania Logistics' : acc.role}
-                          </span>
-                          <span className="text-[9.5px] font-mono text-slate-400 shrink-0">
-                            {acc.pass}
-                          </span>
-                        </div>
-                        <p className="text-[10px] text-[#64748B] truncate leading-none mt-0.5">
-                          {acc.email}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
 
           {/* Clean Security Footnote (No exposed IPs or stack details) */}
           <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-[10.5px] text-[#64748B]">

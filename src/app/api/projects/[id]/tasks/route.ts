@@ -1,44 +1,39 @@
-import { NextResponse } from 'next/server';
+import { Role } from '@prisma/client';
 import prisma from '@/lib/prisma';
-import { jsonSuccess, jsonError, getCurrentUser } from '@/lib/auth-guard';
+import { emailTaskAssigned } from '@/lib/email';
+import { jsonSuccess, jsonError, requireRole, handleAuthError } from '@/lib/auth-guard';
+import { clientIp } from '@/lib/rate-limit';
+import { findStaff } from '@/lib/staff';
+import { createTask } from '@/lib/tasks';
 
-export async function POST(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const user = await requireRole([Role.DEVELOPER]);
     const { id } = await params;
     const body = await request.json();
-    const user = await getCurrentUser();
 
-    const task = await prisma.task.create({
-      data: {
-        projectId: id,
-        title: body.title,
-        description: body.description,
-        assignedToId: body.assignedToId,
-        assignedToName: body.assignedToName || body.assignedTo || 'Unassigned',
-        assignedAvatar: body.assignedAvatar,
-        priority: body.priority || 'Medium',
-        status: body.status || 'Pending',
-        deadline: body.deadline,
-        estimatedHours: Number(body.estimatedHours || 8),
-        actualHours: Number(body.actualHours || 0)
-      }
+    if (!String(body.title || '').trim() || !body.deadline) {
+      return jsonError('Task title and deadline are required.', 400);
+    }
+    const assignee = await findStaff(body.assignedToId, body.assignedToName || body.assignedTo);
+
+    const task = await prisma.$transaction(async (tx) => {
+      const created = await createTask(tx, id, { ...body, assignedToId: assignee?.id });
+      await tx.auditLog.create({
+        data: {
+          userName: user.name,
+          action: 'CREATE',
+          entity: 'Task',
+          details: `Added task "${created.title}" assigned to ${created.assignedToName}`,
+          ipAddress: clientIp(request),
+        },
+      });
+      return created;
     });
 
-    await prisma.auditLog.create({
-      data: {
-        userName: user?.name || 'Project Manager',
-        action: 'CREATE',
-        entity: 'Task',
-        details: `Added task "${task.title}" to project #${id}`,
-        ipAddress: '127.0.0.1'
-      }
-    });
-
+    if (task.assignedToId) emailTaskAssigned([task.id]);
     return jsonSuccess(task, 201);
-  } catch (error: any) {
-    return jsonError(error.message, 500);
+  } catch (error) {
+    return handleAuthError(error);
   }
 }

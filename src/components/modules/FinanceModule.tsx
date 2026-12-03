@@ -97,7 +97,7 @@ export const FinanceModule: React.FC<{
         {[
           { key: 'invoices', label: 'Tax Invoices & Ledgers', count: invoices.length },
           { key: 'quotations', label: 'Commercial Quotations', count: quotations.length },
-          { key: 'closureFlow', label: 'Automated Closure Architecture', count: 'Live' }
+          { key: 'closureFlow', label: 'Closure Steps', count: 4 }
         ].map((tab) => (
           <button
             key={tab.key}
@@ -123,7 +123,6 @@ export const FinanceModule: React.FC<{
             <div className="p-4 border-b border-slate-200 flex items-center justify-between">
               <div>
                 <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Official Tax Invoices Register</h3>
-                <p className="text-[11px] text-slate-500">GSTIN: 27AAACS1429B1Z8 • SMARTINDIA Technologies Pvt Ltd</p>
               </div>
               <span className="text-[10px] font-mono text-slate-500">Total: {invoices.length} Invoices</span>
             </div>
@@ -302,10 +301,10 @@ export const FinanceModule: React.FC<{
           <div>
             <h3 className="text-base font-bold text-slate-900 tracking-tight flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-emerald-600" />
-              Automated Project Closure & Billing State Machine
+              Project Closure & Billing Steps
             </h3>
             <p className="text-xs text-slate-500 mt-1">
-              End-to-end reconciliation flow specified in Section 5 (Module 7). Guaranteed idempotent billing and automated reminder loops.
+              The order in which a completed project is billed and closed.
             </p>
           </div>
 
@@ -317,7 +316,7 @@ export const FinanceModule: React.FC<{
               </span>
               <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">PM Marks Project "Completed"</h4>
               <p className="text-[11px] text-slate-600 mt-0.5">
-                Delivery milestone validation completed, final source code delivered to client MinIO bucket.
+                Delivery milestones are validated and the work is handed over to the client.
               </p>
             </div>
 
@@ -335,9 +334,9 @@ export const FinanceModule: React.FC<{
               <span className="absolute -left-[31px] top-0 flex h-6 w-6 items-center justify-center rounded-full bg-amber-600 text-[10px] font-bold text-white">
                 3
               </span>
-              <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">If Balance &gt; 0: Auto-Generate Final Tax Invoice</h4>
+              <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">If Balance &gt; 0: Raise the Final Tax Invoice</h4>
               <p className="text-[11px] text-slate-600 mt-0.5">
-                Generates idempotent final tax invoice with CGST/SGST, enqueues BullMQ worker to email PDF to client, and arms 3-day WhatsApp reminder interval.
+                Raise the final tax invoice from this module, then send a WhatsApp reminder while it is unpaid.
               </p>
             </div>
 
@@ -347,7 +346,7 @@ export const FinanceModule: React.FC<{
               </span>
               <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Once Settled (Balance == 0): Formal Closure & Certificate</h4>
               <p className="text-[11px] text-slate-600 mt-0.5">
-                Clears all reminder queues, marks project fully archived, and issues official digital Project Completion Certificate.
+                Once the balance is paid, the project can be closed.
               </p>
             </div>
 

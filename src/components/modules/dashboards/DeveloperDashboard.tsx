@@ -25,16 +25,17 @@ export const DeveloperDashboard: React.FC = () => {
     toggleCheckIn, 
     setActiveTab,
     selectedProjectId,
-    setSelectedProjectId
+    currentUser
   } = useCrm();
 
   const selectedProject = projects.find((p) => p.id === selectedProjectId) || projects[0];
   const allTasks = projects.flatMap((p) => p.tasks);
   
-  // Filter developer tasks (Amitav / Sameer / Nidhi)
-  const myTasks = allTasks.filter(
-    (t) => t.assignedTo.includes('Amitav') || t.assignedTo.includes('Sameer') || t.assignedTo.includes('Nidhi')
-  );
+  // A Super Admin previewing this view sees everyone's tasks.
+  const myTasks = allTasks.filter((t) => currentUser.role === 'Super Admin' || t.assignedToId === currentUser.id);
+  const nextDue = myTasks
+    .filter((t) => t.status !== 'Completed')
+    .sort((a, b) => a.deadline.localeCompare(b.deadline))[0];
   const inProgressTasks = myTasks.filter((t) => t.status === 'In Progress');
   const reviewTasks = myTasks.filter((t) => t.status === 'Review');
   const completedTasks = myTasks.filter((t) => t.status === 'Completed');
@@ -71,7 +72,7 @@ export const DeveloperDashboard: React.FC = () => {
             {todayCheckedIn ? (
               <>
                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                <span>Checked In (09:05 AM)</span>
+                <span>Checked In</span>
               </>
             ) : (
               <>
@@ -92,7 +93,7 @@ export const DeveloperDashboard: React.FC = () => {
       </div>
 
       {/* Action Center Alerts */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         
         {/* Active Shift Card */}
         <div className="ent-card p-4 border-slate-200 bg-white">
@@ -103,7 +104,7 @@ export const DeveloperDashboard: React.FC = () => {
             <div>
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Daily Shift Status</p>
               <p className="text-xs font-semibold text-slate-900">
-                {todayCheckedIn ? 'Shift Active (7.2 Hours Logged)' : 'Shift Inactive'}
+                {todayCheckedIn ? 'Shift Active' : 'Shift Inactive'}
               </p>
             </div>
           </div>
@@ -114,7 +115,7 @@ export const DeveloperDashboard: React.FC = () => {
             onClick={toggleCheckIn}
             className="mt-2.5 flex items-center gap-1 text-xs font-semibold text-slate-900 hover:underline"
           >
-            <span>{todayCheckedIn ? 'Punch Out / Break' : 'Punch Check-In Now'}</span>
+            <span>{todayCheckedIn ? 'Punch Out' : 'Punch Check-In Now'}</span>
             <ArrowRight className="h-3 w-3" />
           </button>
         </div>
@@ -127,11 +128,11 @@ export const DeveloperDashboard: React.FC = () => {
             </div>
             <div>
               <p className="text-[10px] font-bold uppercase tracking-wider text-amber-800">Priority Deadline</p>
-              <p className="text-xs font-semibold text-slate-900">GPS Socket Stream Ingestion</p>
+              <p className="text-xs font-semibold text-slate-900">{nextDue ? nextDue.title : 'Nothing pending'}</p>
             </div>
           </div>
           <p className="mt-2 text-[11px] text-slate-600">
-            Due tomorrow for Singhania Logistics • 18h logged of 24h estimate.
+            {nextDue ? `Due ${nextDue.deadline} • ${nextDue.actualHours}h logged of ${nextDue.estimatedHours}h estimate.` : 'New assignments appear here.'}
           </p>
           <button
             onClick={() => setActiveTab('projects')}
@@ -140,26 +141,6 @@ export const DeveloperDashboard: React.FC = () => {
             <span>View Ticket Scope</span>
             <ChevronRight className="h-3 w-3" />
           </button>
-        </div>
-
-        {/* Infrastructure & Telemetry Card */}
-        <div className="ent-card p-4 border-slate-200 bg-white">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-800">
-              <Terminal className="h-4 w-4" />
-            </div>
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Live Socket Engine</p>
-              <p className="text-xs font-semibold text-slate-900">38ms • ap-south-1 (Mumbai)</p>
-            </div>
-          </div>
-          <p className="mt-2 text-[11px] text-slate-600">
-            Node KVM-BOM-01 • Redis Pub/Sub cluster healthy • Zero packet drops.
-          </p>
-          <span className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
-            <span className="h-2 w-2 rounded-full bg-emerald-500"></span>
-            <span>Cluster Operational</span>
-          </span>
         </div>
 
       </div>
@@ -179,15 +160,15 @@ export const DeveloperDashboard: React.FC = () => {
         </div>
 
         <div className="ent-card p-4">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Pending Code Reviews</span>
-          <p className="mt-1 num-mono text-2xl font-extrabold text-blue-700">{reviewTasks.length} PRs</p>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">In Review</span>
+          <p className="mt-1 num-mono text-2xl font-extrabold text-blue-700">{reviewTasks.length} Tasks</p>
           <p className="text-[10px] text-slate-500">Awaiting PM signoff</p>
         </div>
 
         <div className="ent-card p-4">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Completed Sprints</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Completed</span>
           <p className="mt-1 num-mono text-2xl font-extrabold text-emerald-700">{completedTasks.length} Tasks</p>
-          <p className="text-[10px] text-slate-500">100% test coverage</p>
+          <p className="text-[10px] text-slate-500">Assigned to you</p>
         </div>
       </div>
 
@@ -207,6 +188,7 @@ export const DeveloperDashboard: React.FC = () => {
           </div>
 
           <div className="space-y-3">
+            {myTasks.length === 0 && <p className="text-xs text-slate-500">No tasks assigned to you yet.</p>}
             {myTasks.map((task) => {
               const proj = projects.find((p) => p.id === task.projectId);
               return (
@@ -227,6 +209,9 @@ export const DeveloperDashboard: React.FC = () => {
                       <p className="text-[11px] text-slate-500">
                         Project: <strong className="text-slate-800">{proj?.title || 'Core Delivery'}</strong> ({proj?.clientCompany})
                       </p>
+                      {task.description && (
+                        <p className="text-[11px] text-slate-600 whitespace-pre-line">{task.description}</p>
+                      )}
                     </div>
 
                     <span className={`rounded px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider border shrink-0 ${
@@ -255,19 +240,18 @@ export const DeveloperDashboard: React.FC = () => {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      {task.status !== 'Completed' && (
-                        <button
-                          onClick={() => {
-                            if (!proj) return;
-                            const nextStatus = taskStatuses[taskStatuses.indexOf(task.status) + 1];
-                            updateTaskStatus(proj.id, task.id, nextStatus);
-                          }}
-                          className="flex items-center gap-1 text-[11px] font-bold text-slate-900 hover:text-blue-600 transition-colors"
-                        >
-                          <span>Advance Status</span>
-                          <ArrowRight className="h-3 w-3" />
-                        </button>
-                      )}
+                      <select
+                        aria-label={`Status of ${task.title}`}
+                        value={task.status}
+                        onChange={(e) => proj && updateTaskStatus(proj.id, task.id, e.target.value as typeof task.status)}
+                        className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-900"
+                      >
+                        {taskStatuses.map((status) => (
+                          <option key={status} value={status}>
+                            {status}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </div>
                 </div>
@@ -286,9 +270,10 @@ export const DeveloperDashboard: React.FC = () => {
             <span className="text-[10px] font-mono text-slate-500">Active</span>
           </div>
 
-          <div className="space-y-3">
+          {selectedProject ? (
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
               <p className="text-xs font-bold text-slate-900">{selectedProject.title}</p>
+              <p className="text-[11px] text-slate-600">{selectedProject.scopeSummary}</p>
               <div className="flex flex-wrap gap-1.5 pt-1">
                 {selectedProject.techStack.map((tech) => (
                   <span key={tech} className="rounded bg-white px-2 py-0.5 text-[10px] font-mono font-bold text-slate-800 border border-slate-200">
@@ -297,21 +282,9 @@ export const DeveloperDashboard: React.FC = () => {
                 ))}
               </div>
             </div>
-
-            <div className="rounded-xl border border-slate-200 p-3 space-y-2 text-xs">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">MinIO S3 Architecture Specs</span>
-              <p className="text-[11px] text-slate-600">
-                Encrypted object store with OpenAPI v3 specs and Redis streams schema.
-              </p>
-              <button
-                onClick={() => setActiveTab('chat')}
-                className="w-full mt-1 flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 py-1.5 text-xs font-semibold text-slate-800 transition-colors"
-              >
-                <Terminal className="h-3.5 w-3.5 text-slate-500" />
-                <span>Open Dev Socket Stream</span>
-              </button>
-            </div>
-          </div>
+          ) : (
+            <p className="text-xs text-slate-500">No projects yet.</p>
+          )}
         </div>
 
       </div>

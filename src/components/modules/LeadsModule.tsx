@@ -26,6 +26,7 @@ import { useCrm } from '../../context/CrmContext';
 import { Lead, LeadStage } from '../../types';
 import { Avatar } from '../ui/Avatar';
 import { NewQuotationModal } from '../modals/NewQuotationModal';
+import { OPEN_CHAT_KEY } from './WhatsAppModule';
 
 export const LeadsModule: React.FC<{ onOpenNewLeadModal: () => void }> = ({ onOpenNewLeadModal }) => {
   const { 
@@ -36,8 +37,9 @@ export const LeadsModule: React.FC<{ onOpenNewLeadModal: () => void }> = ({ onOp
     updateLead,
     markLeadLost,
     assignLead,
-    currentUser 
-  } = useCrm();
+    setActiveTab,
+    currentRole,
+    currentUser, employees } = useCrm();
 
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -501,7 +503,7 @@ export const LeadsModule: React.FC<{ onOpenNewLeadModal: () => void }> = ({ onOp
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                   Client Technical Scope Requirements
                 </span>
-                <p className="text-xs text-slate-700 leading-relaxed">
+                <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-line">
                   {selectedLead.requirements}
                 </p>
                 {selectedLead.campaignName && (
@@ -522,16 +524,20 @@ export const LeadsModule: React.FC<{ onOpenNewLeadModal: () => void }> = ({ onOp
                   <span>Generate Formal Quotation</span>
                 </button>
 
-                <a
-                  href={`https://wa.me/${selectedLead.phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(`Hello ${selectedLead.name}, greetings from SMARTINDIA Technologies regarding your project requirements for ${selectedLead.company}.`)}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 px-3.5 py-2 text-xs font-bold text-emerald-800 transition-colors shadow-2xs"
-                  title="Direct WhatsApp chat"
-                >
-                  <Share2 className="h-3.5 w-3.5 text-emerald-600" />
-                  <span>WhatsApp</span>
-                </a>
+                {(currentRole === 'Super Admin' || currentRole === 'Sales Lead') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sessionStorage.setItem(OPEN_CHAT_KEY, selectedLead.id);
+                      setActiveTab('whatsapp');
+                    }}
+                    className="flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 px-3.5 py-2 text-xs font-bold text-emerald-800 transition-colors shadow-2xs"
+                    title="Open this lead's WhatsApp conversation"
+                  >
+                    <Share2 className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>WhatsApp chat</span>
+                  </button>
+                )}
               </div>
 
               {/* Call Notes & Activity History */}
@@ -627,10 +633,12 @@ export const LeadsModule: React.FC<{ onOpenNewLeadModal: () => void }> = ({ onOp
                     }}
                     className="rounded border border-slate-200 bg-white px-2 py-1 text-xs text-slate-800 font-semibold focus:outline-none"
                   >
-                    <option value="Ananya Roy">Ananya Roy</option>
-                    <option value="Rohan Mehta">Rohan Mehta</option>
-                    <option value="Kavita Patel">Kavita Patel</option>
-                    <option value="Amitav Ghosh">Amitav Ghosh</option>
+                    <option value="Unassigned">Unassigned</option>
+                    {employees
+                      .filter((e) => e.department.toLowerCase().includes('sales') || e.name === selectedLead.assignedTo)
+                      .map((e) => (
+                        <option key={e.id} value={e.name}>{e.name}</option>
+                      ))}
                   </select>
                 </div>
 

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { Role } from '@prisma/client';
 import prisma from '@/lib/prisma';
+import { nextInvoiceNumber } from '@/lib/numbering';
 import { jsonSuccess, jsonError, requireAuth, requireRole, handleAuthError } from '@/lib/auth-guard';
 
 export async function GET() {
@@ -50,12 +51,14 @@ export async function POST(request: Request) {
     const body = await request.json();
 
     // 1. Validation
-    if (!body.companyName || !body.clientSpoc || !body.email || !body.gstin) {
-      return jsonError('Missing mandatory client onboarding fields (Company, SPOC, Email, GSTIN)', 400);
+    if (!body.companyName || !body.clientSpoc || !body.email || !body.gstin || !body.phone) {
+      return jsonError('Company, contact person, email, phone and GSTIN are required.', 400);
     }
 
-    const contractValue = Number(body.totalContractValue || 1500000);
-    const advancePercent = Number(body.initialAdvancePercent || 40);
+    const contractValue = Number(body.totalContractValue);
+    if (!(contractValue > 0)) return jsonError('Contract value must be greater than zero.', 400);
+    const scope = body.projectScope || {};
+    const advancePercent = Math.min(100, Math.max(0, Number(scope.initialAdvancePercent ?? body.initialAdvancePercent ?? 40)));
     const advanceAmount = Math.round((contractValue * advancePercent) / 100);
     const gstRate = 18;
     const gstAmount = Math.round((advanceAmount * gstRate) / 100);
@@ -71,11 +74,11 @@ export async function POST(request: Request) {
           email: body.email,
           phone: body.phone,
           gstin: body.gstin.toUpperCase(),
-          address: body.address || 'Corporate Headquarters, Industrial Area, Mumbai, MH',
+          address: body.address || 'To be updated',
           industry: body.industry || 'Technology & Manufacturing',
           portalAccessEnabled: body.portalAccessEnabled !== false,
           portalLoginUsername: body.portalLoginUsername || body.email.split('@')[0],
-          accountManager: body.accountManager || user?.name || 'Ananya Roy',
+          accountManager: body.accountManager || user.name,
           totalContractValue: contractValue,
           activeProjectsCount: 1,
           status: 'Active',
@@ -90,12 +93,12 @@ export async function POST(request: Request) {
       const project = await tx.project.create({
         data: {
           clientId: client.id,
-          title: body.projectTitle || `${client.companyName} Digital Delivery Engine`,
+          title: scope.title || body.projectTitle || `${client.companyName} Implementation`,
           clientName: client.clientSpoc,
           clientCompany: client.companyName,
           clientEmail: client.email,
           clientPhone: client.phone,
-          techStack: body.techStack || ['Next.js 15', 'Node.js', 'PostgreSQL', 'Socket.io', 'Redis'],
+          techStack: scope.techStack || body.techStack || [],
           budget: contractValue,
           invoicedAmount: advanceAmount,
           paidAmount: 0,
@@ -109,7 +112,7 @@ export async function POST(request: Request) {
           milestones: {
             create: [
               {
-                title: 'Phase 1: Architecture Inception, S3 Document Vault & Tech Scaffolding',
+                title: 'Phase 1: Architecture & Project Setup',
                 amount: advanceAmount,
                 status: 'In Progress',
                 dueDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
@@ -134,13 +137,12 @@ export async function POST(request: Request) {
           tasks: {
             create: [
               {
-                title: 'Client technical onboarding session & S3 vault document ingestion',
-                priority: 'Urgent',
-                status: 'In Progress',
+                title: 'Client onboarding session and document collection',
+                priority: 'High',
+                status: 'Pending',
                 deadline: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-                estimatedHours: 16,
-                actualHours: 4,
-                assignedToName: 'Amitav Ghosh'
+                estimatedHours: 8,
+                assignedToName: 'Unassigned'
               }
             ]
           }
@@ -148,7 +150,7 @@ export async function POST(request: Request) {
       });
 
       // Advance GST Tax Invoice
-      const invNum = `SMART/2026-27/${Math.floor(100 + Math.random() * 900)}`;
+      const invNum = await nextInvoiceNumber(tx);
       const invoice = await tx.invoice.create({
         data: {
           invoiceNumber: invNum,
@@ -227,7 +229,6 @@ export async function POST(request: Request) {
 
     return jsonSuccess(result, 201);
   } catch (error: any) {
-    console.error('Error in client onboarding:', error);
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }

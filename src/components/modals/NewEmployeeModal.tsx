@@ -13,7 +13,7 @@ export const NewEmployeeModal: React.FC<{ isOpen: boolean; onClose: () => void }
   const [phone, setPhone] = useState('');
   const [department, setDepartment] = useState<'Engineering' | 'Sales' | 'Operations' | 'Design' | 'Finance' | 'HR'>('Engineering');
   const [designation, setDesignation] = useState('');
-  const [reportingManager, setReportingManager] = useState('Vikramaditya Sharma');
+  const [reportingManager, setReportingManager] = useState('');
   const [panNumber, setPanNumber] = useState('');
 
   const AVATAR_POOL = [
@@ -34,14 +34,14 @@ export const NewEmployeeModal: React.FC<{ isOpen: boolean; onClose: () => void }
     addEmployee({
       name: name.trim(),
       email: email.trim(),
-      phone: phone.trim() || '+91 98000 00000',
+      phone: phone.trim(),
       department,
       designation: designation.trim() || 'Software Engineer',
       avatar: AVATAR_POOL[employees.length % AVATAR_POOL.length],
-      reportingManager,
+      reportingManager: reportingManager.trim() || 'Not assigned',
       joinDate: new Date().toISOString().split('T')[0],
       status: 'Active',
-      panNumber: panNumber.trim().toUpperCase() || 'ABCDE1234F',
+      panNumber: panNumber.trim().toUpperCase(),
       leaves: {
         casualTotal: 12,
         casualRemaining: 12,

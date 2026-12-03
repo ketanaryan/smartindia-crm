@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { CrmProvider, useCrm } from './context/CrmContext';
+import { useCrm } from './context/CrmContext';
+import { AssistantModule } from './components/modules/AssistantModule';
+import { WhatsAppModule } from './components/modules/WhatsAppModule';
 import { Navbar } from './components/layout/Navbar';
 import { Sidebar } from './components/layout/Sidebar';
 import { DashboardModule } from './components/modules/DashboardModule';
@@ -85,6 +87,8 @@ const MainLayout: React.FC = () => {
             />
           )}
           {activeTab === 'reports' && <ReportsAuditModule />}
+          {activeTab === 'assistant' && <AssistantModule />}
+          {activeTab === 'whatsapp' && <WhatsAppModule />}
         </main>
 
       </div>
@@ -103,7 +107,11 @@ const MainLayout: React.FC = () => {
 };
 
 const AppContent: React.FC = () => {
-  const { isAuthenticated, login, toastMessage } = useCrm();
+  const { isAuthenticated, isCheckingSession, login, toastMessage } = useCrm();
+
+  if (isCheckingSession) {
+    return <div className="min-h-screen flex items-center justify-center text-xs text-slate-500">Loading…</div>;
+  }
 
   if (!isAuthenticated) {
     return (
@@ -125,9 +133,5 @@ const AppContent: React.FC = () => {
 };
 
 export default function App() {
-  return (
-    <CrmProvider>
-      <AppContent />
-    </CrmProvider>
-  );
+  return <AppContent />;
 }

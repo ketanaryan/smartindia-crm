@@ -1,6 +1,7 @@
+import { Role } from '@prisma/client';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { jsonSuccess, jsonError, getCurrentUser } from '@/lib/auth-guard';
+import { jsonSuccess, jsonError, requireRole, handleAuthError, assertProjectAccess } from '@/lib/auth-guard';
 
 export async function PATCH(
   request: Request,
@@ -9,7 +10,14 @@ export async function PATCH(
   try {
     const { id, milestoneId } = await params;
     const body = await request.json();
-    const user = await getCurrentUser();
+    const user = await requireRole([Role.ADMIN, Role.DEVELOPER, Role.FINANCE, Role.CLIENT]);
+    await assertProjectAccess(user, id);
+    if (user.role === Role.CLIENT && (body.status !== 'Delivered' || body.completionPercent !== undefined)) {
+      return jsonError('Clients can only sign off a deliverable.', 403);
+    }
+    if (!(await prisma.milestone.findFirst({ where: { id: milestoneId, projectId: id } }))) {
+      return jsonError('Milestone not found on this project.', 404);
+    }
 
     const updateData: any = {};
     if (body.status) {
@@ -54,6 +62,6 @@ export async function PATCH(
 
     return jsonSuccess(milestone);
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }

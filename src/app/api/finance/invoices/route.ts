@@ -1,12 +1,14 @@
 import { NextResponse } from 'next/server';
 import { Role } from '@prisma/client';
 import prisma from '@/lib/prisma';
+import { nextInvoiceNumber } from '@/lib/numbering';
 import { jsonSuccess, jsonError, requireRole, handleAuthError } from '@/lib/auth-guard';
 
 export async function GET() {
   try {
-    await requireRole([Role.ADMIN, Role.FINANCE, Role.SALES]);
+    const viewer = await requireRole([Role.FINANCE, Role.SALES, Role.DEVELOPER, Role.CLIENT]);
     const invoices = await prisma.invoice.findMany({
+      where: viewer.role === Role.CLIENT ? { client: { portalUserId: viewer.id } } : undefined,
       include: {
         items: true,
         payments: { orderBy: { date: 'desc' } },
@@ -78,6 +80,9 @@ export async function POST(request: Request) {
     const body = await request.json();
 
     const items = body.items || [];
+    if (!items.length || !body.clientName || !body.clientCompany) {
+      return jsonError('Client name, company and at least one line item are required.', 400);
+    }
     const subtotal = items.reduce((acc: number, item: any) => acc + (Number(item.quantity) * Number(item.unitPrice)), 0);
     const discountAmount = Number(body.discountAmount || 0);
     const discounted = Math.max(0, subtotal - discountAmount);
@@ -85,7 +90,7 @@ export async function POST(request: Request) {
     const gstAmount = Math.round((discounted * gstRate) / 100);
     const total = discounted + gstAmount;
 
-    const invNum = body.invoiceNumber || `SMART/2026-27/${Math.floor(100 + Math.random() * 900)}`;
+    const invNum = body.invoiceNumber || (await nextInvoiceNumber(prisma));
 
     const invoice = await prisma.invoice.create({
       data: {
@@ -94,8 +99,8 @@ export async function POST(request: Request) {
         clientId: body.clientId,
         clientName: body.clientName,
         clientCompany: body.clientCompany,
-        clientGst: body.clientGst || '27AAACA9812C1Z5',
-        clientAddress: body.clientAddress || 'Corporate Office, Mumbai, MH',
+        clientGst: body.clientGst || 'PENDING',
+        clientAddress: body.clientAddress || 'To be updated',
         date: body.date || new Date().toISOString().split('T')[0],
         dueDate: body.dueDate || new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
         billingType: body.billingType || 'Milestone Installment',
@@ -133,6 +138,6 @@ export async function POST(request: Request) {
 
     return jsonSuccess(invoice, 201);
   } catch (error: any) {
-    return jsonError(error.message, 500);
+    return handleAuthError(error);
   }
 }

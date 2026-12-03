@@ -25,18 +25,18 @@ enum Role {
 }
 
 model User {
-  id              String           @id @default(uuid())
-  email           String           @unique
-  password        String
-  name            String
-  role            Role             @default(SALES)
-  avatar          String?
-  department      String?
-  designation     String?
-  phone           String?
-  status          String           @default("ACTIVE")
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
+  id          String   @id @default(uuid())
+  email       String   @unique
+  password    String
+  name        String
+  role        Role     @default(SALES)
+  avatar      String?
+  department  String?
+  designation String?
+  phone       String?
+  status      String   @default("ACTIVE")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   // Relations
   employeeProfile EmployeeProfile?
@@ -66,15 +66,15 @@ model AuditLog {
   userId       String?
   userName     String
   userAvatar   String?
-  action       String   // CREATE | UPDATE | DELETE | CONVERT | STATUS_CHANGE
-  entity       String   // Lead | Project | Task | Invoice | Leave | Attendance | Meta Webhook
+  action       String // CREATE | UPDATE | DELETE | CONVERT | STATUS_CHANGE
+  entity       String // Lead | Project | Task | Invoice | Leave | Attendance | Meta Webhook
   details      String
   ipAddress    String   @default("127.0.0.1")
   preMutation  Json?
   postMutation Json?
   createdAt    DateTime @default(now())
 
-  user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([entity])
   @@index([action])
@@ -101,7 +101,7 @@ model EmployeeProfile {
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
-  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }
@@ -109,15 +109,15 @@ model EmployeeProfile {
 model AttendanceLog {
   id           String    @id @default(uuid())
   userId       String
-  date         String    // YYYY-MM-DD
+  date         String // YYYY-MM-DD
   checkIn      DateTime  @default(now())
   checkOut     DateTime?
   workingHours Float     @default(0)
   ipAddress    String    @default("127.0.0.1")
-  exception    String?   // On Time | Late Arrival | Half-Day | Missing Checkout
+  exception    String? // On Time | Late Arrival | Half-Day | Missing Checkout
   createdAt    DateTime  @default(now())
 
-  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, date])
   @@index([date])
@@ -127,7 +127,7 @@ model AttendanceLog {
 model LeaveRequest {
   id             String    @id @default(uuid())
   userId         String
-  type           String    // Casual Leave | Sick Leave | Earned Leave | 2-Hour Permission
+  type           String // Casual Leave | Sick Leave | Earned Leave | 2-Hour Permission
   startDate      String
   endDate        String
   days           Float
@@ -138,21 +138,21 @@ model LeaveRequest {
   reviewedById   String?
   reviewedAt     DateTime?
 
-  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([status])
 }
 
 model PermissionRequest {
-  id             String    @id @default(uuid())
+  id             String   @id @default(uuid())
   userId         String
   date           String
   durationHours  Float
   reason         String
-  status         String    @default("Pending")
+  status         String   @default("Pending")
   managerComment String?
-  createdAt      DateTime  @default(now())
+  createdAt      DateTime @default(now())
 
   @@index([userId])
 }
@@ -174,55 +174,62 @@ model MetaAccount {
 }
 
 model AdCampaign {
-  id            String       @id @default(uuid())
+  id            String   @id @default(uuid())
   metaAccountId String?
   name          String
-  platform      String       @default("Both") // Facebook | Instagram | Both
-  status        String       @default("ACTIVE") // ACTIVE | PAUSED | COMPLETED
-  spend         Float        @default(0)
-  impressions   Int          @default(0)
-  clicks        Int          @default(0)
-  leadsCount    Int          @default(0)
-  cpl           Float        @default(0)
-  ctr           Float        @default(0)
-  syncedAt      DateTime     @default(now())
+  platform      String   @default("Both") // Facebook | Instagram | Both
+  status        String   @default("ACTIVE") // ACTIVE | PAUSED | COMPLETED
+  spend         Float    @default(0)
+  impressions   Int      @default(0)
+  clicks        Int      @default(0)
+  leadsCount    Int      @default(0)
+  cpl           Float    @default(0)
+  ctr           Float    @default(0)
+  syncedAt      DateTime @default(now())
 
-  metaAccount   MetaAccount? @relation(fields: [metaAccountId], references: [id], onDelete: SetNull)
-  leads         Lead[]
+  metaAccount MetaAccount? @relation(fields: [metaAccountId], references: [id], onDelete: SetNull)
+  leads       Lead[]
 
   @@index([status])
 }
 
 model Lead {
-  id                  String         @id @default(uuid())
-  leadgenId           String?        @unique // Deduplication unique constraint from Meta webhook
-  name                String
-  company             String
-  email               String
-  phone               String
-  source              String         @default("Meta Ads")
-  campaignName        String?
-  campaignId          String?
-  requirements        String
-  dealValue           Float          @default(0)
-  stage               String         @default("New Lead") // New Lead | Contacted | Requirement Gathering | Proposal Sent | Negotiation | Won | Lost
-  assignedToId        String?
-  assignedToName      String?
-  assignedAvatar      String?
-  lastFollowUp        DateTime?
-  nextFollowUp        DateTime?
-  isConverted         Boolean        @default(false)
-  convertedClientId   String?
-  convertedProjectId  String?
-  createdAt           DateTime       @default(now())
-  updatedAt           DateTime       @updatedAt
+  id                 String    @id @default(uuid())
+  leadgenId          String?   @unique // Deduplication unique constraint from Meta webhook
+  name               String
+  company            String
+  email              String
+  phone              String
+  source             String    @default("Meta Ads")
+  campaignName       String?
+  campaignId         String?
+  requirements       String
+  dealValue          Float     @default(0)
+  stage              String    @default("New Lead") // New Lead | Contacted | Requirement Gathering | Proposal Sent | Negotiation | Won | Lost
+  assignedToId       String?
+  assignedToName     String?
+  assignedAvatar     String?
+  lastFollowUp       DateTime?
+  nextFollowUp       DateTime?
+  isConverted        Boolean   @default(false)
+  convertedClientId  String?
+  convertedProjectId String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
-  assignedTo          User?          @relation("AssignedLeads", fields: [assignedToId], references: [id], onDelete: SetNull)
-  campaign            AdCampaign?    @relation(fields: [campaignId], references: [id], onDelete: SetNull)
-  activities          LeadActivity[]
-  followUps           FollowUp[]
-  quotations          Quotation[]
+  assignedTo       User?             @relation("AssignedLeads", fields: [assignedToId], references: [id], onDelete: SetNull)
+  campaign         AdCampaign?       @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  activities       LeadActivity[]
+  followUps        FollowUp[]
+  quotations       Quotation[]
+  chatInquiry      ChatInquiry?
+  waId             String? // WhatsApp number (digits) or WhatsApp user id
+  whatsappAiPaused Boolean           @default(false)
+  whatsappOptOut   Boolean           @default(false)
+  lastInboundAt    DateTime? // last WhatsApp message from the customer
+  whatsappMessages WhatsAppMessage[]
 
+  @@index([waId])
   @@index([stage])
   @@index([email])
   @@index([phone])
@@ -237,7 +244,7 @@ model LeadActivity {
   type      String   @default("CALL_NOTE") // CALL_NOTE | STAGE_CHANGE | EMAIL | SYSTEM
   createdAt DateTime @default(now())
 
-  lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
 
   @@index([leadId])
 }
@@ -252,7 +259,7 @@ model FollowUp {
   completedAt  DateTime?
   createdAt    DateTime  @default(now())
 
-  lead         Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
 
   @@index([leadId])
   @@index([scheduledAt])
@@ -269,7 +276,7 @@ model SalesTarget {
   dealsWon       Int      @default(0)
   createdAt      DateTime @default(now())
 
-  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, month, year])
 }
@@ -279,30 +286,30 @@ model SalesTarget {
 // -------------------------------------------------------------
 
 model Client {
-  id                  String            @id @default(uuid())
+  id                  String   @id @default(uuid())
   companyName         String
   clientSpoc          String
-  email               String            @unique
+  email               String   @unique
   phone               String
   gstin               String
   address             String
-  industry            String            @default("Technology")
-  portalAccessEnabled Boolean           @default(true)
+  industry            String   @default("Technology")
+  portalAccessEnabled Boolean  @default(true)
   portalLoginUsername String?
-  portalUserId        String?           @unique
-  accountManager      String            @default("Ananya Roy")
-  totalContractValue  Float             @default(0)
-  activeProjectsCount Int               @default(0)
-  status              String            @default("Active") // Active | Onboarding | Completed
+  portalUserId        String?  @unique
+  accountManager      String   @default("Ananya Roy")
+  totalContractValue  Float    @default(0)
+  activeProjectsCount Int      @default(0)
+  status              String   @default("Active") // Active | Onboarding | Completed
   onboardedDate       String
-  createdAt           DateTime          @default(now())
-  updatedAt           DateTime          @updatedAt
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
-  portalUser          User?             @relation("ClientPortalUser", fields: [portalUserId], references: [id], onDelete: SetNull)
-  projects            Project[]
-  quotations          Quotation[]
-  invoices            Invoice[]
-  requirementForms    RequirementForm[]
+  portalUser       User?             @relation("ClientPortalUser", fields: [portalUserId], references: [id], onDelete: SetNull)
+  projects         Project[]
+  quotations       Quotation[]
+  invoices         Invoice[]
+  requirementForms RequirementForm[]
 
   @@index([email])
   @@index([gstin])
@@ -320,42 +327,42 @@ model RequirementForm {
   attachments     Json?
   createdAt       DateTime @default(now())
 
-  client          Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  project         Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  client  Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
 
   @@index([clientId])
 }
 
 model Project {
-  id                   String            @id @default(uuid())
-  clientId             String
-  title                String
-  clientName           String
-  clientCompany        String
-  clientEmail          String
-  clientPhone          String
-  techStack            String[]
-  budget               Float
-  invoicedAmount       Float             @default(0)
-  paidAmount           Float             @default(0)
-  health               String            @default("On Track") // On Track | Delayed | Blocked
-  status               String            @default("Active")   // Planning | Active | Review | Completed
-  progress             Int               @default(0)
-  startDate            String
-  targetDate           String
-  scopeSummary         String
-  convertedFromLeadId  String?
-  finalInvoiceGenerated Boolean          @default(false)      // Boolean lock ensuring idempotent final billing
-  finalInvoiceId       String?
-  createdAt            DateTime          @default(now())
-  updatedAt            DateTime          @updatedAt
+  id                    String   @id @default(uuid())
+  clientId              String
+  title                 String
+  clientName            String
+  clientCompany         String
+  clientEmail           String
+  clientPhone           String
+  techStack             String[]
+  budget                Float
+  invoicedAmount        Float    @default(0)
+  paidAmount            Float    @default(0)
+  health                String   @default("On Track") // On Track | Delayed | Blocked
+  status                String   @default("Active") // Planning | Active | Review | Completed
+  progress              Int      @default(0)
+  startDate             String
+  targetDate            String
+  scopeSummary          String
+  convertedFromLeadId   String?
+  finalInvoiceGenerated Boolean  @default(false) // Boolean lock ensuring idempotent final billing
+  finalInvoiceId        String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 
-  client               Client            @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  tasks                Task[]
-  milestones           Milestone[]
-  invoices             Invoice[]
-  channels             ChatChannel[]
-  requirementForms     RequirementForm[]
+  client           Client            @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  tasks            Task[]
+  milestones       Milestone[]
+  invoices         Invoice[]
+  channels         ChatChannel[]
+  requirementForms RequirementForm[]
 
   @@index([clientId])
   @@index([status])
@@ -371,7 +378,7 @@ model Milestone {
   completionPercent Int      @default(0)
   createdAt         DateTime @default(now())
 
-  project           Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([projectId])
 }
@@ -392,8 +399,8 @@ model Task {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  project        Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  assignedTo     User?    @relation("AssignedTasks", fields: [assignedToId], references: [id], onDelete: SetNull)
+  project    Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignedTo User?   @relation("AssignedTasks", fields: [assignedToId], references: [id], onDelete: SetNull)
 
   @@index([projectId])
   @@index([assignedToId])
@@ -405,22 +412,22 @@ model Task {
 // -------------------------------------------------------------
 
 model ChatChannel {
-  id              String    @id @default(uuid())
+  id              String   @id @default(uuid())
   projectId       String?
   name            String
-  type            String    @default("internal") // internal | client
-  isClientVisible Boolean   @default(false)     // Strict flag separating internal from client chat
-  createdAt       DateTime  @default(now())
+  type            String   @default("internal") // internal | client
+  isClientVisible Boolean  @default(false) // Strict flag separating internal from client chat
+  createdAt       DateTime @default(now())
 
-  project         Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  messages        Message[]
+  project  Project?  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  messages Message[]
 
   @@index([projectId])
   @@index([isClientVisible])
 }
 
 model Message {
-  id             String       @id @default(uuid())
+  id             String   @id @default(uuid())
   channelId      String
   senderId       String?
   senderName     String
@@ -429,12 +436,12 @@ model Message {
   content        String
   attachmentName String?
   attachmentSize String?
-  attachmentType String?      // pdf | image | code
+  attachmentType String? // pdf | image | code
   attachmentUrl  String?
-  createdAt      DateTime     @default(now())
+  createdAt      DateTime @default(now())
 
-  channel        ChatChannel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  sender         User?        @relation("UserMessages", fields: [senderId], references: [id], onDelete: SetNull)
+  channel ChatChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  sender  User?       @relation("UserMessages", fields: [senderId], references: [id], onDelete: SetNull)
 
   @@index([channelId])
   @@index([createdAt])
@@ -445,8 +452,8 @@ model Message {
 // -------------------------------------------------------------
 
 model Quotation {
-  id              String        @id @default(uuid())
-  quotationNumber String        @unique
+  id              String   @id @default(uuid())
+  quotationNumber String   @unique
   leadId          String?
   clientId        String?
   clientName      String
@@ -454,27 +461,27 @@ model Quotation {
   date            String
   validUntil      String
   subtotal        Float
-  discountPercent Float         @default(0)
-  gstType         String        @default("CGST_SGST") // CGST_SGST | IGST
-  gstRate         Float         @default(18)
+  discountPercent Float    @default(0)
+  gstType         String   @default("CGST_SGST") // CGST_SGST | IGST
+  gstRate         Float    @default(18)
   gstAmount       Float
   total           Float
-  status          String        @default("Draft") // Draft | Sent | Approved | Converted to Invoice | Declined
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  status          String   @default("Draft") // Draft | Sent | Approved | Converted to Invoice | Declined
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
-  lead            Lead?         @relation(fields: [leadId], references: [id], onDelete: SetNull)
-  client          Client?       @relation(fields: [clientId], references: [id], onDelete: SetNull)
-  items           InvoiceItem[]
-  invoices        Invoice[]
+  lead     Lead?         @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  client   Client?       @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  items    InvoiceItem[]
+  invoices Invoice[]
 
   @@index([quotationNumber])
   @@index([clientId])
 }
 
 model Invoice {
-  id                    String        @id @default(uuid())
-  invoiceNumber         String        @unique
+  id                    String   @id @default(uuid())
+  invoiceNumber         String   @unique
   quotationNumber       String?
   quotationId           String?
   projectId             String?
@@ -485,25 +492,25 @@ model Invoice {
   clientAddress         String
   date                  String
   dueDate               String
-  billingType           String        @default("Advance Billing") // Advance Billing | Milestone Installment | Final Completion
+  billingType           String   @default("Advance Billing") // Advance Billing | Milestone Installment | Final Completion
   subtotal              Float
-  discountAmount        Float         @default(0)
-  gstType               String        @default("CGST_SGST")       // CGST_SGST | IGST
-  gstRate               Float         @default(18)
+  discountAmount        Float    @default(0)
+  gstType               String   @default("CGST_SGST") // CGST_SGST | IGST
+  gstRate               Float    @default(18)
   gstAmount             Float
   total                 Float
-  amountPaid            Float         @default(0)
+  amountPaid            Float    @default(0)
   balanceDue            Float
-  status                String        @default("Sent") // Draft | Sent | Partially Paid | Paid | Overdue
-  whatsappReminderCount Int           @default(0)
-  createdAt             DateTime      @default(now())
-  updatedAt             DateTime      @updatedAt
+  status                String   @default("Sent") // Draft | Sent | Partially Paid | Paid | Overdue
+  whatsappReminderCount Int      @default(0)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 
-  quotation             Quotation?    @relation(fields: [quotationId], references: [id], onDelete: SetNull)
-  project               Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  client                Client?       @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  items                 InvoiceItem[]
-  payments              Payment[]
+  quotation Quotation?    @relation(fields: [quotationId], references: [id], onDelete: SetNull)
+  project   Project?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  client    Client?       @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  items     InvoiceItem[]
+  payments  Payment[]
 
   @@index([invoiceNumber])
   @@index([clientId])
@@ -512,17 +519,17 @@ model Invoice {
 }
 
 model InvoiceItem {
-  id          String     @id @default(uuid())
+  id          String  @id @default(uuid())
   invoiceId   String?
   quotationId String?
   description String
-  hsnSac      String     @default("998314")
-  quantity    Float      @default(1)
+  hsnSac      String  @default("998314")
+  quantity    Float   @default(1)
   unitPrice   Float
   amount      Float
 
-  invoice     Invoice?   @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
-  quotation   Quotation? @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  invoice   Invoice?   @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  quotation Quotation? @relation(fields: [quotationId], references: [id], onDelete: Cascade)
 
   @@index([invoiceId])
   @@index([quotationId])
@@ -533,12 +540,12 @@ model Payment {
   invoiceId   String
   amount      Float
   date        String
-  method      String   // UPI | NEFT / RTGS | Credit Card | Cheque
+  method      String // UPI | NEFT / RTGS | Credit Card | Cheque
   referenceNo String
   recordedBy  String
   createdAt   DateTime @default(now())
 
-  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 
   @@index([invoiceId])
 }
@@ -558,7 +565,7 @@ model Notification {
   actionTargetTab String?
   createdAt       DateTime @default(now())
 
-  user            User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([read])
@@ -566,9 +573,9 @@ model Notification {
 
 model ReminderSchedule {
   id          String    @id @default(uuid())
-  entityType  String    // INVOICE | LEAD_FOLLOWUP | PROJECT_MILESTONE
+  entityType  String // INVOICE | LEAD_FOLLOWUP | PROJECT_MILESTONE
   entityId    String
-  channel     String    // WHATSAPP | EMAIL
+  channel     String // WHATSAPP | EMAIL
   scheduledAt DateTime
   status      String    @default("PENDING") // PENDING | SENT | CANCELLED
   sentAt      DateTime?
@@ -576,4 +583,52 @@ model ReminderSchedule {
 
   @@index([entityId])
   @@index([status])
+}
+
+// -------------------------------------------------------------
+// 8. AI ASSISTANT: SERVICE PACKAGES & WEBSITE INQUIRIES
+// -------------------------------------------------------------
+
+model ServicePackage {
+  id           String   @id @default(uuid())
+  name         String   @unique
+  description  String
+  price        Float? // INR; null means "quoted after discussion"
+  billingNote  String? // e.g. "one time", "per month"
+  deliveryTime String?
+  features     String[]
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model ChatInquiry {
+  id              String   @id @default(uuid()) // random id doubles as the visitor's session capability
+  leadId          String?  @unique
+  messages        Json     @default("[]")
+  details         Json     @default("{}")
+  needsHuman      Boolean  @default(false)
+  visitorMessages Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  lead Lead? @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+}
+
+model WhatsAppMessage {
+  id          String   @id @default(uuid())
+  leadId      String
+  direction   String // IN | OUT
+  body        String
+  waMessageId String?  @unique
+  status      String   @default("received") // received | sent | delivered | read | failed
+  error       String?
+  sentBy      String?
+  createdAt   DateTime @default(now())
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, createdAt])
 }

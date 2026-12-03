@@ -27,6 +27,7 @@ import { useCrm } from '../../context/CrmContext';
 import { Avatar } from '../ui/Avatar';
 import { Project, ProjectTask, ProjectHealth } from '../../types';
 import { NewMilestoneModal } from '../modals/NewMilestoneModal';
+import { TaskPlannerModal } from '../modals/TaskPlannerModal';
 
 export const ProjectsModule: React.FC<{ 
   onOpenNewTaskModal: () => void;
@@ -42,11 +43,16 @@ export const ProjectsModule: React.FC<{
     updateMilestoneStatus,
     logTaskHours,
     setActiveTab,
-    clients
+    clients,
+    currentRole,
+    developers,
+    reassignTask
   } = useCrm();
 
   const [activeSubTab, setActiveSubTab] = useState<'projects' | 'clients'>('projects');
   const [isMilestoneModalOpen, setIsMilestoneModalOpen] = useState(false);
+  const [isPlannerOpen, setIsPlannerOpen] = useState(false);
+  const canAssign = currentRole === 'Super Admin' || currentRole === 'Project Manager';
   const selectedProject = projects.find((p) => p.id === selectedProjectId) || projects[0];
 
   const taskStatuses: ProjectTask['status'][] = ['Pending', 'In Progress', 'Review', 'Completed'];
@@ -59,9 +65,6 @@ export const ProjectsModule: React.FC<{
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">Client Operations & Project Delivery</h1>
-            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700 border border-slate-200">
-              Sprint Cycle Q4
-            </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
             Structured requirement baselines, client accounts, milestone delivery, and developer sprint orchestration.
@@ -76,6 +79,16 @@ export const ProjectsModule: React.FC<{
             >
               <Building2 className="h-4 w-4 text-slate-500" />
               <span>+ Onboard Client</span>
+            </button>
+          )}
+
+          {canAssign && selectedProject && (
+            <button
+              onClick={() => setIsPlannerOpen(true)}
+              className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors"
+            >
+              <Cpu className="h-4 w-4 text-slate-500" />
+              <span>AI Plan & Assign</span>
             </button>
           )}
 
@@ -122,6 +135,9 @@ export const ProjectsModule: React.FC<{
 
       {/* Project Selector Horizontal Scroll / Pills */}
       <div className="flex items-center gap-3 overflow-x-auto pb-2 no-scrollbar">
+        {projects.length === 0 && (
+          <p className="text-xs text-slate-500">No projects yet. Convert a won lead or onboard a client to create one.</p>
+        )}
         {projects.map((proj) => {
           const isSelected = proj.id === selectedProject?.id;
 
@@ -403,7 +419,21 @@ export const ProjectsModule: React.FC<{
                                   name={task.assignedTo}
                                   className="h-4 w-4 text-[8px]"
                                 />
-                                <span className="truncate max-w-[80px] font-medium text-slate-700">{task.assignedTo.split(' ')[0]}</span>
+                                {canAssign ? (
+                                  <select
+                                    aria-label="Assign developer"
+                                    value={task.assignedToId || ''}
+                                    onChange={(e) => reassignTask(selectedProject.id, task.id, e.target.value)}
+                                    className="max-w-[90px] rounded border border-slate-200 bg-white text-[10px] font-medium text-slate-700"
+                                  >
+                                    <option value="">Unassigned</option>
+                                    {developers.map((d) => (
+                                      <option key={d.id} value={d.id}>{d.name}</option>
+                                    ))}
+                                  </select>
+                                ) : (
+                                  <span className="truncate max-w-[80px] font-medium text-slate-700">{task.assignedTo.split(' ')[0]}</span>
+                                )}
                               </div>
                               <div className="flex items-center gap-1.5">
                                 <span className="font-mono text-slate-500">{task.actualHours}/{task.estimatedHours}h</span>
@@ -468,7 +498,7 @@ export const ProjectsModule: React.FC<{
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Onboarded Accounts</span>
                 <p className="mt-1 num-mono text-2xl font-extrabold text-slate-900">{clients.length} Clients</p>
-                <p className="text-[10px] text-slate-500">Across 3 industrial sectors</p>
+                <p className="text-[10px] text-slate-500">Across {new Set(clients.map((c) => c.industry)).size} industries</p>
               </div>
               <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
                 <Building2 className="h-5 w-5" />
@@ -578,6 +608,10 @@ export const ProjectsModule: React.FC<{
       )}
 
       {/* Add Milestone Modal */}
+      {isPlannerOpen && selectedProject && (
+        <TaskPlannerModal projectId={selectedProject.id} onClose={() => setIsPlannerOpen(false)} />
+      )}
+
       {selectedProject && (
         <NewMilestoneModal
           isOpen={isMilestoneModalOpen}

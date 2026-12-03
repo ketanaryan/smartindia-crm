@@ -95,7 +95,7 @@ export const FinanceOfficerDashboard: React.FC<FinanceOfficerDashboardProps> = (
                 </p>
               </div>
             </div>
-            {overdueInvoices.length && (
+            {overdueInvoices.length > 0 && (
               <span className="rounded-md bg-rose-100 px-1.5 py-0.5 text-[9px] font-bold text-rose-800">
                 Action Required
               </span>

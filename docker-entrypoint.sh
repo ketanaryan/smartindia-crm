@@ -23,7 +23,7 @@ if [ -n "$DATABASE_URL" ]; then
   DB_READY=0
 
   while [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
-    if prisma db push --skip-generate --accept-data-loss 2>&1; then
+    if prisma db push --skip-generate 2>&1; then
       DB_READY=1
       break
     fi
@@ -34,14 +34,14 @@ if [ -n "$DATABASE_URL" ]; then
 
   if [ $DB_READY -eq 1 ]; then
     echo "✅ Database schema synchronized successfully with PostgreSQL."
-    echo "🌱 Running idempotent seed (skips if admin already exists)..."
+    echo "🌱 Running seed (skips if any user exists)..."
     if [ -f "$TSX_BIN" ]; then
       $TSX_BIN prisma/seed.ts || echo "ℹ️ Seed step completed (may already be seeded)."
     else
       echo "⚠️ tsx binary not found at $TSX_BIN — skipping seed."
     fi
   else
-    echo "⚠️ Database connection timed out after $MAX_RETRIES attempts. Starting server anyway..."
+    echo "⚠️ Schema sync failed after $MAX_RETRIES attempts (see errors above; changes that would lose data are never applied automatically). Starting server anyway..."
   fi
 else
   echo "⚠️ DATABASE_URL is not set. Skipping database synchronization."

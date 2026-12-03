@@ -3,19 +3,44 @@ import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
-async function main() {
-  console.log('🌱 Starting SMARTINDIA Enterprise CRM Database Seeding...');
-
-  // Idempotency check: preserve existing data if users already exist
-  try {
-    const userCount = await prisma.user.count();
-    if (userCount > 0) {
-      console.log(`ℹ️ Database already contains ${userCount} users. Preserving existing production data (skipping re-seed).`);
-      return;
-    }
-  } catch (err) {
-    console.log('Fresh database detected, proceeding with initial seed...');
+async function createFirstAdmin() {
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD || '';
+  if (!email || password.length < 12) {
+    console.log('⚠️ No users exist. Set ADMIN_EMAIL and ADMIN_PASSWORD (12+ characters), then run the seed again.');
+    return;
   }
+  await prisma.user.create({
+    data: {
+      email,
+      password: await bcrypt.hash(password, 12),
+      name: process.env.ADMIN_NAME?.trim() || 'Administrator',
+      role: Role.ADMIN,
+      department: 'Executive',
+      designation: 'Super Admin',
+      status: 'ACTIVE',
+    },
+  });
+  console.log(`✅ Created the first administrator: ${email}`);
+}
+
+async function main() {
+  // Never touch a database that already has users. A failed count must stop the script,
+  // because the demo seed below deletes every table.
+  const userCount = await prisma.user.count();
+  if (userCount > 0) {
+    console.log(`ℹ️ Database already contains ${userCount} users. Skipping seed.`);
+    return;
+  }
+  if (process.env.SEED_DEMO_DATA !== 'true') {
+    await createFirstAdmin();
+    return;
+  }
+  await seedDemoData();
+}
+
+async function seedDemoData() {
+  console.log('🌱 Seeding DEMO data with publicly known passwords. Do not use on a live system.');
 
   // 1. Password hashing
   const adminPassword = await bcrypt.hash('Admin@123', 12);
@@ -59,7 +84,7 @@ async function main() {
   const deptHr = await prisma.department.create({ data: { name: 'People & Culture', code: 'HR' } });
   const deptFinance = await prisma.department.create({ data: { name: 'Finance & Accounts', code: 'FIN' } });
 
-  // 4. Default Admin User (Mandatory requirement: admin@crm.local / Admin@123)
+  // 4. Default Admin User (demo only)
   console.log('👑 Creating Super Admin user (admin@crm.local)...');
   const adminUser = await prisma.user.create({
     data: {

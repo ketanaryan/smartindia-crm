@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
     await prisma.$queryRaw`SELECT 1`;
@@ -10,8 +12,9 @@ export async function GET() {
       timestamp: new Date().toISOString(),
     });
   } catch (err: any) {
+    console.error('Health check failed:', err);
     return NextResponse.json(
-      { status: 'error', db: 'disconnected', error: err.message },
+      { status: 'error', db: 'disconnected' },
       { status: 503 }
     );
   }

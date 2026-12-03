@@ -58,7 +58,7 @@ export const HrModule: React.FC<{ onOpenLeaveModal: () => void }> = ({ onOpenLea
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">HR & Workforce Operations</h1>
             <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700 border border-slate-200">
-              Biometric & Web Check-in Sync
+              Web Check-in
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -102,7 +102,7 @@ export const HrModule: React.FC<{ onOpenLeaveModal: () => void }> = ({ onOpenLea
         <div className="ent-card p-4">
           <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total Workforce</span>
           <p className="mt-1 num-mono text-2xl font-extrabold text-slate-900">{employees.length} Staff</p>
-          <p className="text-[10px] text-slate-500">Across 6 departments</p>
+          <p className="text-[10px] text-slate-500">Across {new Set(employees.map((e) => e.department)).size} departments</p>
         </div>
 
         <div className="ent-card p-4">

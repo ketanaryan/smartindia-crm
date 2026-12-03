@@ -18,7 +18,6 @@ import {
 } from 'lucide-react';
 import { useCrm } from '../../context/CrmContext';
 import { AddFieldMappingModal } from '../modals/AddFieldMappingModal';
-import { CustomWebhookModal } from '../modals/CustomWebhookModal';
 
 const FacebookIcon: React.FC<{ className?: string }> = ({ className = 'h-5 w-5' }) => (
   <svg className={className} fill="currentColor" viewBox="0 0 24 24">
@@ -37,9 +36,7 @@ export const MetaAdsModule: React.FC = () => {
     campaigns, 
     webhookLogs, 
     fieldMappings, 
-    metaTokenDays, 
-    reconnectMetaToken, 
-    simulateIncomingLead,
+    metaTokenDays,
     toggleCampaignStatus,
     removeFieldMapping,
     setActiveTab,
@@ -48,7 +45,6 @@ export const MetaAdsModule: React.FC = () => {
 
   const [expandedLogId, setExpandedLogId] = useState<string | null>(webhookLogs[0]?.id || null);
   const [isMappingModalOpen, setIsMappingModalOpen] = useState(false);
-  const [isCustomWebhookModalOpen, setIsCustomWebhookModalOpen] = useState(false);
   const [isSyncingMeta, setIsSyncingMeta] = useState(false);
 
   const handleSyncLiveCampaigns = async () => {
@@ -103,13 +99,6 @@ export const MetaAdsModule: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button
-            onClick={() => setIsCustomWebhookModalOpen(true)}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
-          >
-            <Sliders className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-            <span>Custom Ingestor</span>
-          </button>
 
           <button
             onClick={handleSyncLiveCampaigns}
@@ -120,69 +109,17 @@ export const MetaAdsModule: React.FC = () => {
             <span>{isSyncingMeta ? 'Syncing Meta...' : 'Sync Live Campaigns'}</span>
           </button>
 
-          <button
-            onClick={reconnectMetaToken}
-            className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
-          >
-            <RefreshCw className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-            <span>Re-auth ({metaTokenDays}d)</span>
-          </button>
-
-          <button
-            onClick={simulateIncomingLead}
-            className="flex items-center gap-2 rounded-lg bg-[#0F172A] hover:bg-[#1E293B] px-4 py-2 text-xs font-semibold text-white transition-colors whitespace-nowrap"
-          >
-            <Zap className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-            <span>Simulate Webhook</span>
-          </button>
         </div>
       </div>
 
-      {/* Connection & Webhook Health Status Bar */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        
-        {/* Box 1: Connected Facebook Page */}
-        <div className="ent-card p-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600 border border-blue-100">
-              <FacebookIcon className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-slate-900">SMARTINDIA Official</p>
-              <p className="text-[11px] text-slate-500">Page ID: 109823901923 • Connected</p>
-            </div>
-          </div>
-          <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
-        </div>
-
-        {/* Box 2: Connected Instagram Business */}
-        <div className="ent-card p-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-pink-50 text-pink-600 border border-pink-100">
-              <InstagramIcon className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-slate-900">@smartindia.enterprise</p>
-              <p className="text-[11px] text-slate-500">IG Professional Profile • Synced</p>
-            </div>
-          </div>
-          <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
-        </div>
-
-        {/* Box 3: Webhook Endpoint Health */}
-        <div className="ent-card p-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-100">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-xs font-bold text-slate-900">Live Ingestion Listener</p>
-              <p className="text-[11px] text-emerald-700 font-mono">/api/webhooks/meta (200 OK)</p>
-            </div>
-          </div>
-          <span className="text-[10px] font-mono text-slate-500">38ms latency</span>
-        </div>
-
+      {/* Connection Status */}
+      <div className="ent-card p-4 text-xs text-slate-600 space-y-1">
+        <p className="font-bold text-slate-900">Webhook address: /api/webhooks/meta</p>
+        <p>
+          {metaTokenDays === null
+            ? 'No Meta account is recorded. Set META_APP_SECRET, META_VERIFY_TOKEN and META_ACCESS_TOKEN on the server to receive leads.'
+            : `Stored Meta token expires in ${metaTokenDays} day(s). Renew META_ACCESS_TOKEN on the server before then.`}
+        </p>
       </div>
 
       {/* Meta Ad Performance Cards */}
@@ -196,7 +133,7 @@ export const MetaAdsModule: React.FC = () => {
         <div className="ent-card p-5">
           <span className="section-label">Leads Captured</span>
           <p className="mt-1.5 num-mono text-2xl font-bold text-[#0F172A]">{totalLeads.toLocaleString('en-IN')}</p>
-          <p className="text-[11px] text-[#64748B] mt-0.5">100% deduplicated</p>
+          <p className="text-[11px] text-[#64748B] mt-0.5">Reported by campaigns</p>
         </div>
 
         <div className="ent-card p-5">
@@ -219,7 +156,7 @@ export const MetaAdsModule: React.FC = () => {
             <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Campaign Telemetry & CPL Audit</h3>
             <p className="text-[11px] text-slate-500">Real-time performance synced via Meta Marketing API</p>
           </div>
-          <span className="text-[10px] font-mono text-slate-400">Sync: Just now</span>
+          
         </div>
 
         <div className="overflow-x-auto">
@@ -370,7 +307,7 @@ export const MetaAdsModule: React.FC = () => {
               <Terminal className="h-4 w-4 text-slate-700" />
               <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Webhook Ingestion Event Log</h3>
             </div>
-            <span className="text-[10px] font-mono text-emerald-700 font-semibold">Listener: Active</span>
+            
           </div>
 
           <p className="text-xs text-slate-500">
@@ -410,8 +347,8 @@ export const MetaAdsModule: React.FC = () => {
                   {isExpanded && (
                     <div className="p-3 bg-slate-900 text-slate-100 font-mono text-[11px] overflow-x-auto">
                       <div className="flex items-center justify-between pb-1 text-[9px] uppercase tracking-wider text-slate-400">
-                        <span>Decrypted JSON Payload</span>
-                        <span>Signature: sha256 Verified</span>
+                        <span>JSON Payload</span>
+                        
                       </div>
                       <pre className="text-[10px] text-slate-200 whitespace-pre-wrap leading-relaxed">
                         {JSON.stringify(log.rawPayload, null, 2)}
@@ -424,7 +361,7 @@ export const MetaAdsModule: React.FC = () => {
           </div>
 
           <div className="pt-1 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Payload Retention: <strong>30 Days (MinIO Encrypted)</strong></span>
+            <span>{webhookLogs.length} event(s)</span>
             <button
               onClick={exportWebhookLogsJson}
               className="text-slate-900 hover:underline cursor-pointer font-semibold flex items-center gap-1"
@@ -440,12 +377,6 @@ export const MetaAdsModule: React.FC = () => {
       <AddFieldMappingModal
         isOpen={isMappingModalOpen}
         onClose={() => setIsMappingModalOpen(false)}
-      />
-
-      {/* Custom Webhook Simulation Modal */}
-      <CustomWebhookModal
-        isOpen={isCustomWebhookModalOpen}
-        onClose={() => setIsCustomWebhookModalOpen(false)}
       />
 
     </div>

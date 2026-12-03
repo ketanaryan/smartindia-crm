@@ -32,11 +32,13 @@ RUN npm run build
 
 # Stage 3: Runner
 FROM node:20-alpine AS runner
-RUN apk add --no-cache libc6-compat openssl bash
+RUN apk add --no-cache libc6-compat openssl bash tzdata
 WORKDIR /app
 
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
+# Attendance and due dates are Indian local dates
+ENV TZ=Asia/Kolkata
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
 # Put local node_modules/.bin first on PATH so `prisma` resolves to v6.19.3 always
