@@ -47,12 +47,15 @@ function findPackage(message: string, packages: ServicePackage[]) {
   );
 }
 
+// Words that show the text before a number is not a name.
+const NOT_NAME = /\b(hi|hello|hey|yes|sure|ok|okay|phone|email|mail|number|no|contact|call|me|my|mobile|whatsapp|please|here|is)\b/i;
+
 function findName(message: string) {
   const said = message.match(/\b(?:my name is|name is|name:|mera naam)\s+([a-z][a-z.' ]{1,40})/i)?.[1];
   // "Rahul Verma, 9876543210": the words before a contact detail are usually the name.
-  const beside = (EMAIL.test(message) || PHONE.test(message)) && message.match(/^\s*([A-Z][a-z]+(?: [A-Z][a-z]+)?)\s*[,\-:]/)?.[1];
-  const name = (said || beside || '').split(/\s+(?:and|from|here|hai|my)\b|[,.]/i)[0].trim();
-  return /^(hi|hello|hey|yes|sure|ok|okay|phone|email|number|contact)$/i.test(name) ? '' : name;
+  const beside = (EMAIL.test(message) || PHONE.test(message)) && message.match(/^\s*([a-z]+(?: [a-z]+){0,2})\s*[,:\-]/i)?.[1];
+  const name = (said || (beside && !NOT_NAME.test(beside) ? beside : '')).split(/\s+(?:and|from|here|hai|my)\b|[,.]/i)[0].trim();
+  return name.replace(/\b[a-z]/g, (c) => c.toUpperCase());
 }
 
 function findBudget(message: string) {
