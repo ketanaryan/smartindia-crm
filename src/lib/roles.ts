@@ -21,3 +21,13 @@ export function displayRoleFor(role: Role, designation?: string | null) {
       return isProjectManager(designation) ? 'Project Manager' : 'Developer';
   }
 }
+
+/** Admins and project managers: they run client conversations and hand out tasks. */
+export function isDeliveryLead(user: { role: Role; designation?: string | null }) {
+  return user.role === Role.ADMIN || (user.role === Role.DEVELOPER && isProjectManager(user.designation));
+}
+
+/** Client channels are open to the client, admins and project managers only. */
+export function canUseClientChat(user: { role: Role; designation?: string | null }) {
+  return user.role === Role.CLIENT || isDeliveryLead(user);
+}

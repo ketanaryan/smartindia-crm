@@ -92,13 +92,13 @@ export const ProjectsModule: React.FC<{
             </button>
           )}
 
-          <button
+          {canAssign && <button
             onClick={onOpenNewTaskModal}
             className="flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors"
           >
             <Plus className="h-4 w-4" />
             <span>Add Delivery Task</span>
-          </button>
+          </button>}
         </div>
       </div>
 

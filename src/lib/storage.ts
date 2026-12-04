@@ -93,12 +93,13 @@ export async function saveStoredFile(options: {
   originalName: string;
   buffer: Buffer;
   contentType: string;
+  ownerId: string;
 }): Promise<{ key: string; url: string }> {
   if (options.buffer.length > MAX_UPLOAD_BYTES) {
     throw new Error('File exceeds 10 MB limit');
   }
   const safeName = options.originalName.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80) || 'file';
-  const key = sanitizeKey(`crm/${Date.now()}-${crypto.randomBytes(4).toString('hex')}-${safeName}`);
+  const key = sanitizeKey(`crm/${options.ownerId}/${Date.now()}-${crypto.randomBytes(4).toString('hex')}-${safeName}`);
 
   if (isS3Configured()) {
     const res = await s3Request('PUT', key, options.buffer, options.contentType);

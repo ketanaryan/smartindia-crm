@@ -12,7 +12,10 @@
     "prisma:seed": "tsx prisma/seed.ts",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
-    "db:deploy": "prisma db push --skip-generate && tsx prisma/seed.ts"
+    "db:deploy": "prisma db push --skip-generate && tsx prisma/seed.ts",
+    "test": "tsx --test tests/unit.test.ts",
+    "test:api": "npm run build && tsx --test tests/api.test.ts",
+    "test:all": "npm test && npm run test:api"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

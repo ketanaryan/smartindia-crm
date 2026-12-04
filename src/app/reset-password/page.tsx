@@ -22,8 +22,8 @@ function ResetPasswordForm() {
       setError('Missing reset token. Please use the link from your email.');
       return;
     }
-    if (newPassword.length < 6) {
-      setError('Password must be at least 6 characters.');
+    if (newPassword.length < 10) {
+      setError('Password must be at least 10 characters, with letters and numbers.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -106,10 +106,10 @@ function ResetPasswordForm() {
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
-                    minLength={6}
+                    minLength={10}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="At least 6 characters"
+                    placeholder="At least 10 characters"
                     className="block w-full rounded-lg border border-[#E2E8F0] pl-9 pr-10 py-2 text-xs text-[#0F172A] focus:outline-none focus:border-[#0F172A] focus:ring-1 focus:ring-[#0F172A]"
                   />
                   <button
@@ -129,7 +129,7 @@ function ResetPasswordForm() {
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
-                  minLength={6}
+                  minLength={10}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Re-enter new password"

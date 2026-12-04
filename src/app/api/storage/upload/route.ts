@@ -3,7 +3,7 @@ import { saveStoredFile, isS3Configured } from '@/lib/storage';
 
 export async function POST(request: Request) {
   try {
-    await requireAuth();
+    const user = await requireAuth();
     const formData = await request.formData();
     const file = formData.get('file');
 
@@ -17,6 +17,7 @@ export async function POST(request: Request) {
       originalName: file.name,
       buffer,
       contentType: file.type || 'application/octet-stream',
+      ownerId: user.id,
     });
 
     const lower = file.name.toLowerCase();

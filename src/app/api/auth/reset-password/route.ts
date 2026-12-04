@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import prisma from '@/lib/prisma';
 import { verifyPasswordResetToken } from '@/lib/session';
 import { clientIp } from '@/lib/rate-limit';
+import { passwordProblem } from '@/lib/password';
 
 export async function POST(request: Request) {
   try {
@@ -10,9 +11,10 @@ export async function POST(request: Request) {
     const token = String(body.token || '');
     const newPassword = String(body.newPassword || '');
 
-    if (!token || newPassword.length < 6) {
+    const problem = token ? passwordProblem(newPassword) : 'A reset token is required.';
+    if (problem) {
       return NextResponse.json(
-        { success: false, error: 'Valid reset token and password (min 6 characters) are required.' },
+        { success: false, error: problem },
         { status: 400 }
       );
     }

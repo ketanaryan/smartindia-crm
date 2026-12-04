@@ -52,7 +52,10 @@ export async function GET(request: Request) {
         dueDate: m.dueDate,
         completionPercent: m.completionPercent
       })),
-      tasks: (isClient ? [] : p.tasks).map((t) => ({
+      tasks: p.tasks.map((t) => (isClient
+        // Clients follow progress only: no staff names, notes or hours.
+        ? { id: t.id, projectId: t.projectId, title: t.title, status: t.status as any, deadline: t.deadline, assignedTo: '', priority: 'Medium' as any, estimatedHours: 0, actualHours: 0 }
+        : {
         id: t.id,
         projectId: t.projectId,
         title: t.title,

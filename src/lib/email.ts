@@ -3,6 +3,7 @@ import { after } from 'next/server';
 import prisma from '@/lib/prisma';
 import { companyName } from '@/lib/assistant';
 import { rateLimit } from '@/lib/rate-limit';
+import { signPasswordResetToken } from '@/lib/session';
 
 export function isEmailConfigured() {
   return Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
@@ -77,19 +78,21 @@ export function emailTaskAssigned(taskIds: string[]) {
   });
 }
 
-/** Sends newly provisioned or reset CRM login credentials to the user. */
+/** Tells a user about a new or reset account. Sends a link to set a password, never the password itself. */
 export function emailUserCredentials(options: {
+  userId: string;
   name: string;
   email: string;
-  password: string;
+  passwordHash: string;
   role: string;
   isReset?: boolean;
 }) {
   queue(async () => {
     const loginUrl = appUrl() || 'https://crm1.smartindia.store';
+    const token = signPasswordResetToken(options.userId, options.email, options.passwordHash, 60 * 60 * 24);
     const subject = options.isReset
       ? `Your ${companyName()} CRM password has been reset`
-      : `Welcome to ${companyName()} CRM — Your Login Credentials`;
+      : `Welcome to ${companyName()} CRM`;
     const intro = options.isReset
       ? `Your ${companyName()} CRM password was reset by an administrator.`
       : `An administrator has created your ${companyName()} CRM account (${options.role}).`;
@@ -97,7 +100,7 @@ export function emailUserCredentials(options: {
     await send({
       to: options.email,
       subject,
-      text: `Hello ${options.name},\n\n${intro}\n\nLogin URL: ${loginUrl}\nEmail: ${options.email}\nPassword: ${options.password}\n\nPlease sign in and keep these credentials confidential.\n\n${companyName()}`,
+      text: `Hello ${options.name},\n\n${intro}\n\nSet your own password using this link (valid for 24 hours):\n${loginUrl}/reset-password?token=${encodeURIComponent(token)}\n\nThen sign in at ${loginUrl} with ${options.email}.\n\n${companyName()}`,
       idempotencyKey: `user-creds/${options.email}/${Date.now()}`,
     });
   });

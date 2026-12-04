@@ -38,7 +38,8 @@ export const ChatModule: React.FC = () => {
   const [uploadingFile, setUploadingFile] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isClient = currentRole === 'Client';
-  const effectiveChannel: 'internal' | 'client' = isClient ? 'client' : activeChannel;
+  const canSeeClientChat = isClient || currentRole === 'Super Admin' || currentRole === 'Project Manager';
+  const effectiveChannel: 'internal' | 'client' = isClient ? 'client' : canSeeClientChat ? activeChannel : 'internal';
 
   const selectedProject = projects.find((p) => p.id === selectedProjectId) || projects[0];
 
@@ -144,6 +145,7 @@ export const ChatModule: React.FC = () => {
               </button>
             )}
 
+            {canSeeClientChat && (
             <button
               onClick={() => setActiveChannel('client')}
               className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${
@@ -155,6 +157,7 @@ export const ChatModule: React.FC = () => {
               <Globe className="h-3.5 w-3.5" />
               <span>{isClient ? 'Dedicated Project Support Channel' : 'Client Project Channel (Shared)'}</span>
             </button>
+            )}
           </div>
 
           <div className="flex items-center gap-2 text-[11px] text-slate-500 pr-2">

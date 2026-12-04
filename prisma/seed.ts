@@ -1,5 +1,6 @@
 import { PrismaClient, Role } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { addStarterPackages } from './sample-packages';
 
 const prisma = new PrismaClient();
 
@@ -29,14 +30,17 @@ async function main() {
   // because the demo seed below deletes every table.
   const userCount = await prisma.user.count();
   if (userCount > 0) {
+    await addStarterPackages(prisma);
     console.log(`ℹ️ Database already contains ${userCount} users. Skipping seed.`);
     return;
   }
   if (process.env.SEED_DEMO_DATA !== 'true') {
     await createFirstAdmin();
+    await addStarterPackages(prisma);
     return;
   }
   await seedDemoData();
+  await addStarterPackages(prisma);
 }
 
 async function seedDemoData() {

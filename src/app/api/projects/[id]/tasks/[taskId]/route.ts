@@ -4,7 +4,8 @@ import { emailTaskAssigned } from '@/lib/email';
 import { jsonSuccess, jsonError, requireRole, handleAuthError } from '@/lib/auth-guard';
 import { clientIp } from '@/lib/rate-limit';
 import { findStaff } from '@/lib/staff';
-import { notifyAssignee, PRIORITIES, TASK_STATUSES } from '@/lib/tasks';
+import { notifyAssignee, notifyProgress, PRIORITIES, TASK_STATUSES } from '@/lib/tasks';
+import { isDeliveryLead } from '@/lib/roles';
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string; taskId: string }> }) {
   try {
@@ -14,6 +15,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
     const existing = await prisma.task.findFirst({ where: { id: taskId, projectId: id } });
     if (!existing) return jsonError('Task not found on this project.', 404);
+
+    // Developers report progress on their own tasks; everything else is up to the admin or project manager.
+    if (!isDeliveryLead(user)) {
+      const manages = ['priority', 'deadline', 'assignedToId'].some((k) => body[k] !== undefined);
+      if (existing.assignedToId !== user.id || manages) return jsonError('You can only update the progress of your own tasks.', 403);
+    }
 
     const data: Record<string, unknown> = {};
     if (TASK_STATUSES.includes(body.status)) data.status = body.status;
@@ -43,6 +50,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
           data: { progress: Math.round((done / tasks.length) * 100) },
         });
       }
+      if (updated.status !== existing.status) await notifyProgress(tx, id, updated.title, updated.status, user.id);
       await tx.auditLog.create({
         data: {
           userName: user.name,

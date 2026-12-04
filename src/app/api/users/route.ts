@@ -4,6 +4,7 @@ import { Role } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { jsonSuccess, jsonError, requireRole, handleAuthError } from '@/lib/auth-guard';
 import { emailUserCredentials, isEmailConfigured } from '@/lib/email';
+import { passwordProblem } from '@/lib/password';
 
 function mapDisplayRoleToPrismaRole(roleInput: string): { role: Role; defaultDesignation: string } {
   switch (roleInput) {
@@ -65,9 +66,9 @@ export async function POST(request: Request) {
     const password = String(body.password || '');
     const department = String(body.department || 'Operations').trim();
 
-    if (!name || !email || password.length < 6) {
-      return jsonError('Name, valid email, and password (min 6 chars) are required.', 400);
-    }
+    if (!name || !email) return jsonError('Name and a valid email are required.', 400);
+    const problem = passwordProblem(password);
+    if (problem) return jsonError(problem, 400);
 
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) {
@@ -109,9 +110,10 @@ export async function POST(request: Request) {
     });
 
     emailUserCredentials({
+      userId: created.id,
       name,
       email,
-      password,
+      passwordHash: hashedPassword,
       role: String(body.role || role),
       isReset: false,
     });

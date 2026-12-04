@@ -3,6 +3,7 @@ import { Role } from '@prisma/client';
 import prisma from '@/lib/prisma';
 import { jsonSuccess, jsonError, requireRole, handleAuthError } from '@/lib/auth-guard';
 import { emailUserCredentials, isEmailConfigured } from '@/lib/email';
+import { passwordProblem } from '@/lib/password';
 
 export async function PATCH(
   request: Request,
@@ -21,9 +22,8 @@ export async function PATCH(
     const updateData: any = {};
     if (body.newPassword) {
       const pw = String(body.newPassword);
-      if (pw.length < 6) {
-        return jsonError('Password must be at least 6 characters', 400);
-      }
+      const problem = passwordProblem(pw);
+      if (problem) return jsonError(problem, 400);
       updateData.password = await bcrypt.hash(pw, 12);
     }
     if (body.role && Object.values(Role).includes(body.role)) {
@@ -62,9 +62,10 @@ export async function PATCH(
     const emailSent = Boolean(body.newPassword) && isEmailConfigured();
     if (body.newPassword) {
       emailUserCredentials({
+        userId: updated.id,
         name: updated.name,
         email: updated.email,
-        password: String(body.newPassword),
+        passwordHash: updateData.password,
         role: String(updated.role),
         isReset: true,
       });

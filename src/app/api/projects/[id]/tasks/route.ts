@@ -5,10 +5,12 @@ import { jsonSuccess, jsonError, requireRole, handleAuthError } from '@/lib/auth
 import { clientIp } from '@/lib/rate-limit';
 import { findStaff } from '@/lib/staff';
 import { createTask } from '@/lib/tasks';
+import { isDeliveryLead } from '@/lib/roles';
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireRole([Role.DEVELOPER]);
+    if (!isDeliveryLead(user)) return jsonError('Only the admin or project manager can assign tasks.', 403);
     const { id } = await params;
     const body = await request.json();
 

@@ -1,5 +1,6 @@
 import { Role } from '@prisma/client';
 import { requireAuth, handleAuthError } from '@/lib/auth-guard';
+import { canUseClientChat } from '@/lib/roles';
 import { subscribeRealtimeEvents, RealtimeEvent } from '@/lib/realtime';
 
 export const dynamic = 'force-dynamic';
@@ -28,6 +29,7 @@ export async function GET(request: Request) {
             if (evt.type === 'whatsapp.message') return;
             if (evt.type === 'chat.message' && !evt.isClientVisible) return;
           }
+          if (evt.type === 'chat.message' && evt.isClientVisible && !canUseClientChat(user)) return;
           send(`event: ${evt.type}\ndata: ${JSON.stringify(evt)}\n\n`);
         });
 

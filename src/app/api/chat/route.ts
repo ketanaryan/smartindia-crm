@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { displayRoleFor } from '@/lib/roles';
+import { canUseClientChat, displayRoleFor } from '@/lib/roles';
 import { jsonSuccess, jsonError, requireAuth, handleAuthError, assertProjectAccess } from '@/lib/auth-guard';
 import { emitRealtimeEvent } from '@/lib/realtime';
+import { fileKeyFromUrl, isOwnKey } from '@/lib/attachments';
+import { notifyChatMessage } from '@/lib/chat-alerts';
 import { Role } from '@prisma/client';
 
 export async function GET(request: Request) {
@@ -22,6 +24,8 @@ export async function GET(request: Request) {
         ...(projectId ? { projectId } : {}),
         ...(isClientUser
           ? { isClientVisible: true, project: { client: { portalUserId: user.id } } } 
+          : !canUseClientChat(user)
+          ? { isClientVisible: false }
           : channelType === 'all' 
             ? {} 
             : { isClientVisible: channelType === 'client' })
@@ -75,10 +79,19 @@ export async function POST(request: Request) {
     }
 
     const isClientVisible = channelType === 'client';
+    if (isClientVisible && !canUseClientChat(user)) {
+      return jsonError('Only the admin and project manager can use client chats.', 403);
+    }
     const content = String(body.content || '').trim();
     if (!content || content.length > 4000) return jsonError('Message must be between 1 and 4000 characters.', 400);
     if (!body.projectId) return jsonError('Select a project before sending a message.', 400);
     await assertProjectAccess(user, body.projectId);
+
+    // Only links to files uploaded here are accepted, and a client can only share their own.
+    if (body.attachment?.url) {
+      const key = fileKeyFromUrl(String(body.attachment.url));
+      if (!key || (isClientUser && !isOwnKey(key, user.id))) return jsonError('That attachment cannot be shared.', 400);
+    }
 
     // Find or create channel
     let channel = await prisma.chatChannel.findFirst({
@@ -139,6 +152,10 @@ export async function POST(request: Request) {
       projectId: channel.projectId || undefined,
       message: formattedMessage,
     });
+
+    if (isClientVisible) {
+      await notifyChatMessage({ projectId: body.projectId, sender: user }).catch((error) => console.error('Chat alert failed:', error));
+    }
 
     return jsonSuccess(formattedMessage, 201);
   } catch (error: any) {

@@ -1,6 +1,6 @@
 import { Prisma, Role } from '@prisma/client';
 import prisma from '@/lib/prisma';
-import { isProjectManager } from '@/lib/roles';
+import { isDeliveryLead, isProjectManager } from '@/lib/roles';
 
 export const PRIORITIES = ['Urgent', 'High', 'Medium', 'Low'] as const;
 export const TASK_STATUSES = ['Pending', 'In Progress', 'Review', 'Completed'] as const;
@@ -77,5 +77,28 @@ export function notifyAssignee(tx: Prisma.TransactionClient, userId: string, tit
       actionLabel: 'Open tasks',
       actionTargetTab: 'projects',
     },
+  });
+}
+
+/** Tells the admins, project managers and the client that a task moved forward. */
+export async function notifyProgress(tx: Prisma.TransactionClient, projectId: string, title: string, status: string, actorId: string) {
+  const project = await tx.project.findUnique({ where: { id: projectId }, select: { title: true, client: { select: { portalUserId: true } } } });
+  if (!project) return;
+  const staff = await tx.user.findMany({
+    where: { status: 'ACTIVE', role: { in: [Role.ADMIN, Role.DEVELOPER] } },
+    select: { id: true, role: true, designation: true },
+  });
+  const recipients = [
+    ...staff.filter(isDeliveryLead).map((u) => ({ userId: u.id, actionTargetTab: 'projects' })),
+    ...(project.client?.portalUserId ? [{ userId: project.client.portalUserId, actionTargetTab: 'client-portal' }] : []),
+  ].filter((r) => r.userId !== actorId);
+  await tx.notification.createMany({
+    data: recipients.map((r) => ({
+      ...r,
+      title: status === 'Completed' ? 'Task completed' : 'Task progress update',
+      description: `"${title}" on ${project.title} is now ${status}.`,
+      type: status === 'Completed' ? 'success' : 'info',
+      actionLabel: 'View progress',
+    })),
   });
 }

@@ -16,6 +16,7 @@ import {
   FileCheck
 } from 'lucide-react';
 import { useCrm } from '../../context/CrmContext';
+import { ClientWorkPanel } from './ClientWorkPanel';
 
 export const ClientPortalModule: React.FC = () => {
   const { 
@@ -169,6 +170,7 @@ export const ClientPortalModule: React.FC = () => {
       {/* View 1: Deliverables & Milestone Sign-Offs */}
       {activeSubTab === 'deliverables' && (
         <div className="space-y-4">
+          {activeProject && <ClientWorkPanel project={activeProject} />}
           <div className="ent-card p-5 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <div>

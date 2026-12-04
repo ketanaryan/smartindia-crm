@@ -1,11 +1,5 @@
-/**
- * Starter website packages for the chatbot. THE PRICES ARE SAMPLES: replace them
- * under "AI Assistant" in the CRM. Existing packages are never overwritten.
- * Run: npx tsx --env-file=.env prisma/sample-packages.ts
- */
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+/** Starter packages for the chatbot. Edit them under "AI Assistant" in the CRM. */
+import type { PrismaClient } from '@prisma/client';
 
 const PACKAGES = [
   {
@@ -42,9 +36,9 @@ const PACKAGES = [
   },
 ];
 
-async function main() {
+/** Adds the starter packages only when none exist, so edits and deletions made in the CRM are kept. */
+export async function addStarterPackages(prisma: PrismaClient) {
+  if ((await prisma.servicePackage.count()) > 0) return;
   const { count } = await prisma.servicePackage.createMany({ data: PACKAGES, skipDuplicates: true });
-  console.log(`Added ${count} sample package(s).`);
+  console.log(`Added ${count} starter package(s).`);
 }
-
-main().finally(() => prisma.$disconnect());

@@ -75,7 +75,7 @@ export const SettingsModal: React.FC<{ isOpen: boolean; onClose: () => void }> =
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newName.trim() || !newEmail.trim() || newPassword.length < 6) return;
+    if (!newName.trim() || !newEmail.trim() || newPassword.length < 10) return;
     setCreatingUser(true);
     try {
       const res = await fetch('/api/users', {
@@ -283,10 +283,10 @@ export const SettingsModal: React.FC<{ isOpen: boolean; onClose: () => void }> =
                   <input
                     type="text"
                     required
-                    minLength={6}
+                    minLength={10}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Password (min 6 chars)"
+                    placeholder="Password (10+ letters and numbers)"
                     className="flex-1 min-w-[180px] rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-slate-900"
                   />
                   <button
