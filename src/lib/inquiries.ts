@@ -99,15 +99,18 @@ export async function createInquiryLead(tx: Prisma.TransactionClient, d: Inquiry
       },
     },
   });
-  await tx.notification.create({
-    data: {
-      userId: rep?.id,
+  // The assigned sales person and every admin get the alert. With no sales person, all staff see it.
+  const admins = rep ? await tx.user.findMany({ where: { role: Role.ADMIN, status: 'ACTIVE' }, select: { id: true } }) : [];
+  const recipients = rep ? [rep.id, ...admins.map((a) => a.id)] : [null];
+  await tx.notification.createMany({
+    data: recipients.map((userId) => ({
+      userId,
       title: 'New website inquiry',
-      description: `${lead.name} (${lead.company}) asked about ${d.interestedPackage || 'your services'}.`,
+      description: `${lead.name} (${lead.company}) asked about ${d.interestedPackage || 'your services'}. ${d.phone || d.email}`,
       type: 'success',
       actionLabel: 'Open pipeline',
       actionTargetTab: 'leads',
-    },
+    })),
   });
   await tx.auditLog.create({
     data: {
