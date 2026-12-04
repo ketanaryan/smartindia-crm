@@ -27,7 +27,8 @@ export const ClientPortalModule: React.FC = () => {
     chatMessages,
     sendMessage,
     currentUser,
-    currentRole
+    currentRole,
+    setActiveTab
   } = useCrm();
 
   const [selectedClientId, setSelectedClientId] = useState<string>('');
@@ -102,15 +103,13 @@ export const ClientPortalModule: React.FC = () => {
               </select>
             )}
 
-            <a
-              href={`https://wa.me/${currentClient?.phone.replace(/[^0-9]/g, '')}`}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-colors"
+            <button
+              onClick={() => (currentRole === 'Client' ? setActiveTab('chat') : setActiveSubTab('chat'))}
+              className="flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-white shadow-2xs transition-colors"
             >
-              <Phone className="h-3.5 w-3.5 text-emerald-600" />
-              <span>Contact PM</span>
-            </a>
+              <MessageSquare className="h-3.5 w-3.5" />
+              <span>Chat with your team</span>
+            </button>
           </div>
         </div>
 
