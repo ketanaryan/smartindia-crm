@@ -59,7 +59,7 @@ const MainLayout: React.FC = () => {
         <Sidebar />
 
         {/* Center Main Stage Content */}
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 max-w-[1600px] w-full mx-auto min-h-0">
+        <main className="flex-1 overflow-y-auto p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-24 max-w-[1600px] w-full mx-auto min-h-0">
           {activeTab === 'dashboard' && (
             <DashboardModule 
               onOpenNewLeadModal={() => setIsNewLeadOpen(true)}
@@ -94,7 +94,7 @@ const MainLayout: React.FC = () => {
 
       </div>
 
-      <ChatbotWidget />
+      <ChatbotWidget hidden={activeTab === 'chat'} />
 
       {/* Global Modals */}
       <InvoicePrintModal />
