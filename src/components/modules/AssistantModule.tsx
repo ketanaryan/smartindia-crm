@@ -95,7 +95,7 @@ export const AssistantModule: React.FC = () => {
       {!aiEnabled && (
         <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
           <AlertTriangle className="h-4 w-4 shrink-0" />
-          AI replies are off because ANTHROPIC_API_KEY is not set on the server. Visitors see a contact form instead.
+          No AI key is set on the server, so the chat uses built-in replies from your packages and company details. Add GEMINI_API_KEY, OPENAI_API_KEY or ANTHROPIC_API_KEY for smarter answers.
         </div>
       )}
 

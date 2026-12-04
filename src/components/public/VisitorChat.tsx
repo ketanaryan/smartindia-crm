@@ -13,6 +13,7 @@ interface Config {
   enabled: boolean;
   companyName: string;
   packages: string[];
+  questions: string[];
 }
 
 const inputClass =
@@ -82,7 +83,7 @@ export const VisitorChat: React.FC = () => {
         <>
           <div className="flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
             <Bubble role="assistant">
-              Hello! I can answer questions about our packages. What are you looking for?
+              Hello! We build websites, online stores and business software. Ask me about our services, prices or delivery time.
             </Bubble>
             {turns.length === 0 && (
               <div className="flex flex-wrap gap-2">
@@ -93,6 +94,15 @@ export const VisitorChat: React.FC = () => {
                     className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                   >
                     {p}
+                  </button>
+                ))}
+                {config?.questions.map((q) => (
+                  <button
+                    key={q}
+                    onClick={() => send(q)}
+                    className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                  >
+                    {q}
                   </button>
                 ))}
               </div>

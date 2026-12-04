@@ -2,8 +2,8 @@ import prisma from '@/lib/prisma';
 import { emailNewInquiry } from '@/lib/email';
 import { jsonSuccess, jsonError, handleAuthError } from '@/lib/auth-guard';
 import { clientIp, rateLimit } from '@/lib/rate-limit';
-import { AiUnavailableError, isAiConfigured } from '@/lib/ai';
-import { answerVisitor, ChatTurn, companyName } from '@/lib/assistant';
+import { AiUnavailableError } from '@/lib/ai';
+import { answerVisitor, ChatTurn, companyName, suggestedQuestions } from '@/lib/assistant';
 import { cleanDetails, createInquiryLead, hasContact, updateInquiryLead } from '@/lib/inquiries';
 
 export const dynamic = 'force-dynamic';
@@ -16,9 +16,14 @@ export async function GET() {
     const packages = await prisma.servicePackage.findMany({
       where: { active: true },
       select: { name: true },
-      orderBy: { name: 'asc' },
+      orderBy: { price: 'asc' },
     });
-    return jsonSuccess({ enabled: isAiConfigured(), companyName: companyName(), packages: packages.map((p) => p.name) });
+    return jsonSuccess({
+      enabled: true,
+      companyName: companyName(),
+      packages: packages.map((p) => p.name),
+      questions: suggestedQuestions(),
+    });
   } catch (error) {
     return handleAuthError(error);
   }
@@ -32,7 +37,6 @@ export async function POST(request: Request) {
     if (!message || message.length > MAX_MESSAGE_LENGTH) {
       return jsonError(`Please send a message of up to ${MAX_MESSAGE_LENGTH} characters.`, 400);
     }
-    if (!isAiConfigured()) return jsonError('The assistant is offline.', 503);
 
     // Per-visitor and whole-site caps keep abuse from running up the AI bill.
     const dailyCap = Number(process.env.CHAT_DAILY_LIMIT || 2000);

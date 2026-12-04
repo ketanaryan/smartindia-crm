@@ -1,4 +1,6 @@
-import { askForJson, objectSchema } from '@/lib/ai';
+import { AiUnavailableError, askForJson, isAiConfigured, objectSchema } from '@/lib/ai';
+import { knowledgeText, TOPICS } from '@/lib/knowledge';
+import { scriptedAnswer } from '@/lib/scripted-assistant';
 import prisma from '@/lib/prisma';
 import type { InquiryDetails } from '@/lib/inquiries';
 
@@ -37,8 +39,13 @@ export interface Channel {
   known?: string;
 }
 
+const activePackages = () => prisma.servicePackage.findMany({ where: { active: true }, orderBy: { price: 'asc' } });
+
+/** Quick-reply questions offered when a website chat opens. */
+export const suggestedQuestions = () => TOPICS.flatMap((t) => (t.chip ? [t.chip] : []));
+
 async function systemPrompt(channel: Channel) {
-  const packages = await prisma.servicePackage.findMany({ where: { active: true }, orderBy: { name: 'asc' } });
+  const packages = await activePackages();
   const catalogue = packages.length
     ? packages
         .map((p) => {
@@ -65,12 +72,15 @@ async function systemPrompt(channel: Channel) {
 
   return `${role} Visitors ask about service packages. Answer their questions and, as the conversation allows, learn who they are and what they need so the sales team can follow up.
 
+About the company:
+${knowledgeText()}
+
 Published packages:
 ${catalogue}
 
 How to respond:
 - Be warm and brief: usually two to four sentences, plain text, in the language the visitor writes in.
-- State prices, inclusions and delivery times only as listed above. If something is not listed, say the team will confirm it. Do not offer discounts or make promises on the company's behalf, because a person has to approve those.
+- State services, prices, inclusions and delivery times only as listed above. If something is not listed, say the team will confirm it. Do not offer discounts or make promises on the company's behalf, because a person has to approve those.
 - Ask for one or two missing details at a time: what they need, their name, and an email or phone number. If they would rather not share something, keep helping.
 - Once you have a contact detail and a requirement, confirm that the team will get in touch.
 - You can only talk about this company's services. Politely steer other topics back.
@@ -80,11 +90,20 @@ Fill the other response fields from the whole conversation so far. Use only info
 }
 
 export async function answerVisitor(history: ChatTurn[], channel: Channel = { kind: 'website' }): Promise<AssistantAnswer> {
-  return askForJson<AssistantAnswer>({
-    system: await systemPrompt(channel),
-    messages: history,
-    schema: ANSWER_SCHEMA,
-    effort: 'low',
-    maxTokens: 8000,
-  });
+  // The website chat always answers: without a working AI provider it uses the built-in replies.
+  const fallback = async () => scriptedAnswer(history, await activePackages(), companyName());
+  if (channel.kind === 'website' && !isAiConfigured()) return fallback();
+
+  try {
+    return await askForJson<AssistantAnswer>({
+      system: await systemPrompt(channel),
+      messages: history,
+      schema: ANSWER_SCHEMA,
+      effort: 'low',
+      maxTokens: 8000,
+    });
+  } catch (error) {
+    if (channel.kind === 'website' && error instanceof AiUnavailableError) return fallback();
+    throw error;
+  }
 }

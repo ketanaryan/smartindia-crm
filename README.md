@@ -43,7 +43,7 @@ Checklist:
 1. `NEXTAUTH_SECRET`: unique random value of 32+ characters. Sign-in fails in production without it.
 2. `ADMIN_EMAIL` and `ADMIN_PASSWORD` for a new database.
 3. If the database was seeded by an earlier version, change or delete the demo accounts: their passwords were published.
-4. `ANTHROPIC_API_KEY` for the AI features. Without it `/chat` shows a plain contact form.
+4. `GEMINI_API_KEY`, `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` for the AI features. Without one, `/chat` gives built-in replies from your packages and `src/lib/knowledge.ts`.
 5. `COMPANY_*` values, so invoices carry your real GSTIN and bank details.
 6. Add your packages under *AI Assistant*.
 7. For email: verify a domain in Resend, then set `RESEND_API_KEY` (sending-only key) and `EMAIL_FROM`. `NEXTAUTH_URL` is the link used in emails.
