@@ -5,6 +5,8 @@ import { emailNewInquiry } from '@/lib/email';
 import { leastLoadedSalesRep } from '@/lib/inquiries';
 import { verifyMetaSignature } from '@/lib/meta-signature';
 import { graphBase, greetNewLead, toWaNumber } from '@/lib/whatsapp';
+import { alertRepAndAdmins } from '@/lib/alerts';
+import { matchPackage, PACKAGE_LINE } from '@/lib/package-match';
 
 function extractFieldMap(fieldData: Array<{ name: string; values?: string[] }> = []): Record<string, string> {
   const map: Record<string, string> = {};
@@ -154,11 +156,15 @@ export async function POST(request: Request) {
       const campaignName: string = graphData.campaign_name || 'Facebook Lead Ads';
       const source = graphData.platform === 'ig' ? 'Instagram Direct' : 'Meta Ads';
       const standard = ['full_name', 'first_name', 'last_name', 'email', 'work_email', 'phone_number', 'phone', 'company_name'];
-      const requirements =
+      const answers =
         Object.entries(fields)
           .filter(([key]) => !standard.includes(key))
           .map(([key, value]) => `${key.replace(/_/g, ' ')}: ${value}`)
           .join('\n') || `Lead form ${evt.formId || ''}`.trim();
+
+      const packages = await prisma.servicePackage.findMany({ where: { active: true } });
+      const pkg = matchPackage(answers, packages);
+      const requirements = pkg ? `${answers}\n${PACKAGE_LINE}${pkg.name}` : answers;
 
       const campaign = await prisma.adCampaign.findFirst({ where: { name: campaignName } });
 
@@ -178,6 +184,7 @@ export async function POST(request: Request) {
               campaignName,
               campaignId: campaign?.id,
               requirements,
+              dealValue: pkg?.price || 0,
               stage: 'New Lead',
               assignedToId: rep?.id,
               assignedToName: rep?.name || 'Unassigned',
@@ -200,15 +207,12 @@ export async function POST(request: Request) {
               },
             });
           }
-          await tx.notification.create({
-            data: {
-              userId: rep?.id,
-              title: 'New Meta Lead Captured',
-              description: `${name} (${company}) arrived from ${campaignName}.`,
-              type: 'success',
-              actionLabel: 'Open Pipeline',
-              actionTargetTab: 'leads',
-            },
+          await alertRepAndAdmins(tx, rep?.id, {
+            title: 'New Meta Lead Captured',
+            description: `${name} (${company}) arrived from ${campaignName}. ${phone}`,
+            type: 'success',
+            actionLabel: 'Open Pipeline',
+            actionTargetTab: 'leads',
           });
           await tx.auditLog.create({
             data: {

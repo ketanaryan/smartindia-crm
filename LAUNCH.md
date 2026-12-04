@@ -69,6 +69,15 @@ In developers.facebook.com, with a Business-type app owned by your business port
 5. WhatsApp > Configuration: callback `https://your-crm-domain/api/webhooks/whatsapp`, the same verify token, subscribe to `messages`. Make sure the app is subscribed to your WhatsApp Business account (`POST /{waba-id}/subscribed_apps`).
 6. **Consent:** add a line to your lead form such as "I agree to receive messages from SmartIndia on WhatsApp about my enquiry." WhatsApp requires opt-in naming your business.
 
+## Both kinds of ads
+
+- **Lead form ads:** add a question "Which package are you interested in?" whose choices are your package names. The CRM saves the package, and the welcome template can name it: add `{{2}}` to the template and set `WHATSAPP_TEMPLATE_HAS_PACKAGE=true`.
+- **Click-to-WhatsApp ads:** no template is needed, because the customer writes first. Put the package name in the ad headline or text so the CRM and the AI know which one they came for. Use the same WhatsApp number as the CRM.
+
+## Client portal logins
+
+In **Operations & Tasks**, open the client directory and press **Create portal login** (Super Admin).
+
 ## Step 6: Test before running ads
 
 - [ ] Sign in as admin, sales and developer.

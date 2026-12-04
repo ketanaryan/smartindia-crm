@@ -28,6 +28,7 @@ import { Avatar } from '../ui/Avatar';
 import { Project, ProjectTask, ProjectHealth } from '../../types';
 import { NewMilestoneModal } from '../modals/NewMilestoneModal';
 import { TaskPlannerModal } from '../modals/TaskPlannerModal';
+import { PortalLoginButton } from './PortalLoginButton';
 
 export const ProjectsModule: React.FC<{ 
   onOpenNewTaskModal: () => void;
@@ -574,6 +575,8 @@ export const ProjectsModule: React.FC<{
                       </div>
                     </div>
                   </div>
+
+                  <PortalLoginButton clientId={client.id} hasLogin={client.hasPortalLogin} />
 
                   <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
                     <a

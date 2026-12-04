@@ -31,6 +31,7 @@ export async function GET() {
       address: c.address,
       industry: c.industry,
       portalAccessEnabled: c.portalAccessEnabled,
+      hasPortalLogin: Boolean(c.portalUserId),
       portalLoginUsername: c.portalLoginUsername || `client.${c.companyName.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
       onboardedDate: c.onboardedDate,
       accountManager: c.accountManager,

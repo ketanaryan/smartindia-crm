@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 // Endpoints that are intentionally reachable without a staff session.
-const PUBLIC_API = ['/api/auth/login', '/api/auth/logout', '/api/health', '/api/webhooks/', '/api/public/'];
+const PUBLIC_API = ['/api/auth/login', '/api/auth/logout', '/api/auth/forgot-password', '/api/auth/reset-password', '/api/health', '/api/webhooks/', '/api/public/'];
 
 function guardApi(request: NextRequest) {
   const { pathname } = request.nextUrl;

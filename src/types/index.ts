@@ -27,6 +27,7 @@ export interface ClientAccount {
   address: string;
   industry: string;
   portalAccessEnabled: boolean;
+  hasPortalLogin?: boolean;
   portalLoginUsername: string;
   onboardedDate: string;
   accountManager: string;

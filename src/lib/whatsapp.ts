@@ -5,6 +5,8 @@ import { answerVisitor, ChatTurn, AssistantAnswer } from '@/lib/assistant';
 import { cleanDetails, leastLoadedSalesRep } from '@/lib/inquiries';
 import { rateLimit } from '@/lib/rate-limit';
 import { emitRealtimeEvent } from '@/lib/realtime';
+import { alertRepAndAdmins } from '@/lib/alerts';
+import { matchPackage, PACKAGE_LINE, packageFromNotes } from '@/lib/package-match';
 
 export const graphBase = () =>
   `${process.env.META_GRAPH_URL || 'https://graph.facebook.com'}/${process.env.META_GRAPH_VERSION || 'v27.0'}`;
@@ -95,7 +97,11 @@ export function sendWelcomeTemplate(lead: Lead, sentBy: string) {
   const name = process.env.WHATSAPP_WELCOME_TEMPLATE;
   if (!name) throw new WhatsAppError('WHATSAPP_WELCOME_TEMPLATE is not set.');
   const firstName = lead.name.trim().split(/\s+/)[0]?.slice(0, 60) || 'there';
-  const hasName = process.env.WHATSAPP_TEMPLATE_HAS_NAME !== 'false';
+  // Template variables, in order: {{1}} first name, then the package they picked.
+  const values = [
+    process.env.WHATSAPP_TEMPLATE_HAS_NAME !== 'false' && firstName,
+    process.env.WHATSAPP_TEMPLATE_HAS_PACKAGE === 'true' && (packageFromNotes(lead.requirements) || 'website'),
+  ].filter((v): v is string => Boolean(v));
   return deliver(
     lead,
     {
@@ -103,10 +109,10 @@ export function sendWelcomeTemplate(lead: Lead, sentBy: string) {
       template: {
         name,
         language: { code: process.env.WHATSAPP_TEMPLATE_LANG || 'en' },
-        ...(hasName ? { components: [{ type: 'body', parameters: [{ type: 'text', text: firstName }] }] } : {}),
+        ...(values.length ? { components: [{ type: 'body', parameters: values.map((text) => ({ type: 'text', text })) }] } : {}),
       },
     },
-    { body: `[Template message "${name}"${hasName ? ` to ${firstName}` : ''}]`, sentBy }
+    { body: `[Template message "${name}"${values.length ? `: ${values.join(', ')}` : ''}]`, sentBy }
   );
 }
 
@@ -127,16 +133,31 @@ export async function greetNewLead(leadId: string) {
 }
 
 function notify(lead: Lead, title: string, description: string, type = 'info') {
-  return prisma.notification.create({
-    data: {
-      userId: lead.assignedToId,
-      title,
-      description: description.slice(0, 300),
-      type,
-      actionLabel: 'Open WhatsApp',
-      actionTargetTab: 'whatsapp',
-    },
+  return alertRepAndAdmins(prisma, lead.assignedToId, {
+    title,
+    description: description.slice(0, 300),
+    type,
+    actionLabel: 'Open WhatsApp',
+    actionTargetTab: 'whatsapp',
   });
+}
+
+/** Meta attaches this to the first message of someone who tapped a click-to-WhatsApp ad. */
+interface AdReferral {
+  headline?: string;
+  body?: string;
+  source_url?: string;
+}
+
+async function adDetails(referral: AdReferral) {
+  const headline = String(referral.headline || '').slice(0, 200);
+  const body = String(referral.body || '').slice(0, 500);
+  const packages = await prisma.servicePackage.findMany({ where: { active: true } });
+  const pkg = matchPackage(`${headline} ${body}`, packages);
+  const notes = [`Came from a WhatsApp ad: ${[headline, body].filter(Boolean).join(' - ') || 'no ad text'}`, pkg && PACKAGE_LINE + pkg.name]
+    .filter(Boolean)
+    .join('\n');
+  return { campaignName: headline || 'Click-to-WhatsApp ad', notes, dealValue: pkg?.price || 0 };
 }
 
 async function findLeadByWaId(waId: string) {
@@ -151,7 +172,7 @@ async function findLeadByWaId(waId: string) {
   return match ? prisma.lead.findUnique({ where: { id: match.id } }) : null;
 }
 
-function createWhatsAppLead(waId: string, profileName: string) {
+function createWhatsAppLead(waId: string, profileName: string, ad?: Awaited<ReturnType<typeof adDetails>>) {
   return prisma.$transaction(async (tx) => {
     const rep = await leastLoadedSalesRep(tx);
     return tx.lead.create({
@@ -162,12 +183,14 @@ function createWhatsAppLead(waId: string, profileName: string) {
         phone: /^\d+$/.test(waId) ? `+${waId}` : '',
         waId,
         source: 'WhatsApp',
-        requirements: 'Started a conversation on WhatsApp.',
+        requirements: ad?.notes || 'Started a conversation on WhatsApp.',
+        campaignName: ad?.campaignName,
+        dealValue: ad?.dealValue || 0,
         stage: 'New Lead',
         assignedToId: rep?.id,
         assignedToName: rep?.name || 'Unassigned',
         assignedAvatar: rep?.avatar,
-        activities: { create: { author: 'WhatsApp', type: 'SYSTEM', content: 'Lead created from an incoming WhatsApp message.' } },
+        activities: { create: { author: 'WhatsApp', type: 'SYSTEM', content: ad ? `Lead created from the WhatsApp ad "${ad.campaignName}".` : 'Lead created from an incoming WhatsApp message.' } },
       },
     });
   });
@@ -192,7 +215,9 @@ export async function recordIncoming(message: any, contacts: any[] = []) {
   if (await prisma.whatsAppMessage.findUnique({ where: { waMessageId } })) return null;
 
   const contact = contacts.find((c) => c.wa_id === waId || c.user_id === waId) || contacts[0];
-  const lead = (await findLeadByWaId(waId)) || (await createWhatsAppLead(waId, String(contact?.profile?.name || '').slice(0, 120)));
+  const ad = message.referral ? await adDetails(message.referral) : undefined;
+  const known = await findLeadByWaId(waId);
+  let lead = known || (await createWhatsAppLead(waId, String(contact?.profile?.name || '').slice(0, 120), ad));
   const body = messageText(message);
   const sentAt = new Date(Number(message.timestamp) * 1000 || Date.now());
   const optOut = /^\s*(stop|unsubscribe|opt ?out)\s*[.!]?\s*$/i.test(body);
@@ -205,6 +230,14 @@ export async function recordIncoming(message: any, contacts: any[] = []) {
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return null;
     throw error;
+  }
+
+  // Someone already in the CRM tapped an ad: record it, and keep the package if none is noted yet.
+  if (known && ad) {
+    await prisma.leadActivity.create({ data: { leadId: known.id, author: 'WhatsApp', type: 'SYSTEM', content: ad.notes } });
+    if (!packageFromNotes(known.requirements) && packageFromNotes(ad.notes)) {
+      lead = await prisma.lead.update({ where: { id: known.id }, data: { requirements: `${known.requirements}\n${ad.notes}` } });
+    }
   }
 
   const quietBefore = !lead.lastInboundAt || sentAt.getTime() - lead.lastInboundAt.getTime() > 60 * 60 * 1000;
@@ -223,7 +256,8 @@ export async function recordIncoming(message: any, contacts: any[] = []) {
     await notify(updated, 'WhatsApp opt-out', `${updated.name} asked to stop receiving messages.`, 'warning');
     return null;
   }
-  if (quietBefore) await notify(updated, `WhatsApp reply from ${updated.name}`, body, 'success');
+  if (!known && ad) await notify(updated, `New WhatsApp ad lead: ${updated.name}`, body, 'success');
+  else if (quietBefore) await notify(updated, `WhatsApp reply from ${updated.name}`, body, 'success');
   return { leadId: updated.id, messageId: saved.id };
 }
 
